@@ -46,6 +46,8 @@ def random_cmd(rng: random.Random, g: Game) -> dict:
                     "elimination": rng.choice(["any", "any", "scored", "reached_target"]),
                     "miss_penalty": rng.random() < 0.8, "bull_bonus": rng.random() < 0.8,
                     "ton_bonus": rng.random() < 0.8}
+        if rng.random() < 0.4:
+            settings.update({"numbers": "random", "seed": rng.randint(0, 2**32 - 1), "target": rng.choice([5, 10, 20])})
         names = [f"P{i}" for i in range(n)]
         if rng.random() < 0.05:
             names = names[:1]          # ongeldig

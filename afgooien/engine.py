@@ -109,6 +109,22 @@ BOARD_RADIUS_MM = 170.0
 OFF_BOARD_R = round(225.5 / BOARD_RADIUS_MM, 4)
 
 ELIMINATION_RULES = ("any", "scored", "reached_target")
+NUMBER_MODES = ("throw", "random")
+MAX_TARGET = 20
+
+
+def seeded_rng(seed: int):
+    """Mulberry32: zelfde reeks als in web/engine.js (voor het loten van nummers)."""
+    a = int(seed) & 0xFFFFFFFF
+
+    def r() -> float:
+        nonlocal a
+        a = (a + 0x6D2B79F5) & 0xFFFFFFFF
+        t = a
+        t = ((t ^ (t >> 15)) * (t | 1)) & 0xFFFFFFFF
+        t = (t ^ ((t + (((t ^ (t >> 7)) * (t | 61)) & 0xFFFFFFFF)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        return ((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296
+    return r
 MAX_BOT_LEVEL = 6
 
 
@@ -211,6 +227,8 @@ class Settings:
     miss_penalty: bool = True     # buiten het bord: -1 punt
     bull_bonus: bool = True       # bull 1 / bullseye 3 punten
     ton_bonus: bool = True        # 100+ in een beurt: 3 punten
+    numbers: str = "throw"        # throw (verkeerde arm) | random (geloot)
+    seed: int = 0                 # voor het loten (vast, zodat ongedaan maken exact blijft)
 
     @staticmethod
     def from_dict(d: dict | None) -> "Settings":
@@ -224,7 +242,14 @@ class Settings:
         s.elimination = str(d.get("elimination", s.elimination))
         for k in ("miss_penalty", "bull_bonus", "ton_bonus"):
             setattr(s, k, bool(d.get(k, getattr(s, k))))
-        if not 1 <= s.target <= 15:
+        s.numbers = str(d.get("numbers", s.numbers))
+        try:
+            s.seed = int(d.get("seed", s.seed)) & 0xFFFFFFFF
+        except (TypeError, ValueError):
+            raise GameError("err_settings")
+        if s.numbers not in NUMBER_MODES:
+            raise GameError("err_settings")
+        if not 1 <= s.target <= MAX_TARGET:
             raise GameError("err_target")
         if not 1 <= s.darts_per_turn <= 6:
             raise GameError("err_dpt")
@@ -463,6 +488,15 @@ class Game:
             self.sel_queue = list(range(len(self.players)))
             self.sel_step = "number"
             self._say("start", "l_new", names=list(data["names"]))
+            if self.settings.numbers == "random":
+                rng = seeded_rng(self.settings.seed)
+                free = list(range(1, 21))
+                for p in self.players:
+                    p.number = free.pop(int(rng() * len(free)))
+                    self._say("good", "l_rand_number", name=p.name, number=p.number)
+                self.sel_step = "bull"
+                self._say("turn", "l_rand_bull", speak="s_rand_bull", name=self.players[0].name)
+                return True
             self._say("turn", "l_wrong_arm", speak="s_wrong_arm", name=self.players[0].name)
             return True
         if self.phase == "select":
@@ -514,9 +548,12 @@ class Game:
         self.sel_dart_events = []
         if self.sel_queue:
             nxt = self.players[self.sel_queue[0]]
-            self.sel_step = "bull" if self.tiebreak else "number"
+            rand = self.settings.numbers == "random"
+            self.sel_step = "bull" if self.tiebreak or rand else "number"
             if self.tiebreak:
                 self._say("turn", "l_tie_retry", speak="s_tie_retry", name=nxt.name)
+            elif rand:
+                self._say("turn", "l_rand_bull", speak="s_rand_bull", name=nxt.name)
             else:
                 self._say("turn", "l_wrong_arm", speak="s_wrong_arm", name=nxt.name)
             return True

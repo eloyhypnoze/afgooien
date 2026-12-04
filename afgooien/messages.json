@@ -12,7 +12,7 @@
     "err_mult": "Ongeldige vermenigvuldiger",
     "err_number": "Ongeldig nummer: {number}",
     "err_settings": "Ongeldige instellingen",
-    "err_target": "Aantal punten moet tussen 1 en 15 liggen",
+    "err_target": "Aantal punten moet tussen 1 en 20 liggen",
     "err_dpt": "Pijlen per beurt moet tussen 1 en 6 liggen",
     "err_elim": "Onbekende regel voor afgooien",
     "err_botlevel": "Ongeldig botniveau",
@@ -289,7 +289,11 @@
     "err_music_none": "Er speelt nu geen muziek",
     "err_music_nofav": "Alleen links kun je als favoriet bewaren; je eigen afspeellijsten staan al onder Mijn muziek",
     "err_yt": "YouTube: {code}",
-    "err_walkon_link": "Kies een los nummer (geen afspeellijst) als walk-on"
+    "err_walkon_link": "Kies een los nummer (geen afspeellijst) als walk-on",
+    "l_rand_number": "{name} heeft geloot: nummer {number}",
+    "l_rand_bull": "{name}: gooi zo dicht mogelijk bij de bullseye",
+    "s_rand_bull": "{name}, naar de bull",
+    "err_teams": "Maak minstens 2 teams met elk minstens één speler (maximaal 4 teams van 4)"
   },
   "en": {
     "lbl_miss": "Miss",
@@ -304,7 +308,7 @@
     "err_mult": "Invalid multiplier",
     "err_number": "Invalid number: {number}",
     "err_settings": "Invalid settings",
-    "err_target": "Target points must be between 1 and 15",
+    "err_target": "Points must be between 1 and 20",
     "err_dpt": "Darts per turn must be between 1 and 6",
     "err_elim": "Unknown knock-out rule",
     "err_botlevel": "Invalid bot level",
@@ -581,6 +585,10 @@
     "err_music_none": "No music is playing right now",
     "err_music_nofav": "Only links can be saved as favourites; your own playlists are already under My music",
     "err_yt": "YouTube: {code}",
-    "err_walkon_link": "Pick a single song (not a playlist) as walk-on"
+    "err_walkon_link": "Pick a single song (not a playlist) as walk-on",
+    "l_rand_number": "{name} drew number {number}",
+    "l_rand_bull": "{name}: throw as close to the bullseye as you can",
+    "s_rand_bull": "{name}, go for the bull",
+    "err_teams": "Make at least 2 teams with at least one player each (at most 4 teams of 4)"
   }
 }

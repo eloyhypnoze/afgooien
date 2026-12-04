@@ -302,7 +302,7 @@ function commit(d) {
 // --------------------------------------------------------------- weergave
 const isAfg = () => !S.mode || S.mode === "afgooien";
 const active = () => S && ["select", "play", "bulloff", "shootout"].includes(S.phase);
-const botTurn = () => active() && S.current !== null && S.players[S.current] && S.players[S.current].bot;
+const botTurn = () => active() && S.current !== null && (S.teams ? !!(S.team_cur && S.team_cur.bot) : !!(S.players[S.current] && S.players[S.current].bot));
 const slotsCount = () => (S.phase === "select" || S.phase === "bulloff" ? Math.max(1, S.darts.length + (S.waiting || (S.phase === "select" && S.sel_step === "done") ? 0 : 1))
   : S.phase === "shootout" ? (S.shootout && S.shootout.choice === "bull" ? 1 : 3)
   : isAfg() ? S.settings.darts_per_turn : 3);
@@ -317,7 +317,10 @@ function render(state) {
   $("midle").classList.toggle("hidden", !setup);
   $("mfinish").classList.toggle("hidden", !fin);
   const cur = S.current !== null && S.players[S.current] ? S.players[S.current] : null;
-  $("mbanner").textContent = S.instruction || "";
+  const curP = S.current !== null ? S.players[S.current] : null;
+  const ins = S.instruction || "";
+  $("mbanner").textContent = S.team_cur && curP ? (ins.includes(curP.name) ? ins.replace(curP.name, `${S.team_cur.name} (${curP.name})`)
+    : t("tm_throws", { name: S.team_cur.name, team: curP.name }) + " · " + ins) : ins;
   $("mbanner").style.borderLeftColor = cur ? COLORS[cur.color % COLORS.length] : "var(--accent)";
   $("mbanner").classList.toggle("hidden", setup);
   $("mround").textContent = roundText();
@@ -530,7 +533,7 @@ function renderPlayers() {
     const dim = p.out || (so && !so.rest.includes(i) && i !== S.winner);
     const cls = ["mp", i === S.current && S.phase !== "finished" ? "cur" : "", dim ? "out" : ""].join(" ");
     return `<div class="${cls}" style="--pc:${c}"><span class="mpdot"></span><span class="mpn">${p.bot ? "🤖 " : ""}${esc(p.name)}</span>` +
-      `<span class="mpm">${meta}</span><b class="mpb">${big}</b></div>`;
+      `<span class="mpm">${meta}${S.teams && S.teams[i] ? ` · ${S.teams[i].members.map((m, k) => k === S.teams[i].cur && S.phase !== "finished" ? `<b>${esc(m.name)}</b>` : esc(m.name)).join(", ")}` : ""}</span><b class="mpb">${big}</b></div>`;
   }).join("");
 }
 
@@ -572,6 +575,7 @@ function bind() {
   $("magain").onclick = () => {
     const st = { ...S.settings };
     delete st.seed;
+    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members })), settings: st }); return; }
     send({ type: "new_game", mode: S.mode || "afgooien", players: S.players.map((p) => p.name), bots: S.players.map((p) => p.bot || 0), settings: st });
   };
   $("malloclist").addEventListener("click", (e) => {

@@ -48,6 +48,9 @@ class App:
         self.board_busy: str | None = None        # lopende Board Manager-opdracht (start/stop/restart/calibrate)
         self.board_msg: tuple | None = None       # uitkomst van de laatste opdracht
         self.game_id: str | None = None
+        # teams: elk team is één deelnemer in het spel; de leden gooien om de beurt
+        self.teams: list | None = None
+        self.team_turns: list = []        # [aantal gebeurtenissen bij beurtstart, deelnemer]
         self.history = History(history_file)
         self.dart_log = DartLog(dart_log)
         self.players = PlayerStore(players_file)
@@ -72,6 +75,8 @@ class App:
                 self.game = make_game(data.get("mode"))
                 self.game.load_events(data.get("events") or [])
                 self.game_id = data.get("id")
+                self.teams = data.get("teams") or None
+                self.team_turns = [list(e) for e in data.get("team_turns") or []]
             except Exception as e:  # noqa: BLE001
                 print(f"Kon opgeslagen spel niet laden: {e}")
 
@@ -135,21 +140,32 @@ class App:
             s["music"] = self.music.info()
             s["youtube"] = self.yt.info()
             s["game_id"] = self.game_id
+            s["teams"], s["team_cur"] = None, None
+            if self.teams:
+                s["teams"] = [{"name": tm["name"], "members": tm["members"], "cur": self._team_member(i)}
+                              for i, tm in enumerate(self.teams)]
+                s["team_cur"] = self._cur_member()
             if self.extra_notice and not s["notice"]:
                 s["notice"] = tr(self.lang, *self.extra_notice)
             s["key"] = "%d.%d" % self.key()
             return s
 
     def _changed(self) -> None:
+        self._team_track()
         if self.save_file:
             try:
                 self.save_file.parent.mkdir(parents=True, exist_ok=True)
                 tmp = self.save_file.with_suffix(".tmp")
-                tmp.write_text(json.dumps({"id": self.game_id, "mode": self.mode, "events": self.game.events}), "utf-8")
+                tmp.write_text(json.dumps({"id": self.game_id, "mode": self.mode, "events": self.game.events,
+                                           "teams": self.teams, "team_turns": self.team_turns}), "utf-8")
                 os.replace(tmp, self.save_file)
             except OSError as e:
                 print(f"Opslaan mislukt: {e}")
-        self.history.sync(self.game_id, self.game.summary())
+        summary = self.game.summary()
+        if summary is not None and self.teams:
+            summary = {**summary, "teams": [{"name": tm["name"], "members": [m["name"] for m in tm["members"]],
+                                             "bots": [m["bot"] for m in tm["members"]]} for tm in self.teams]}
+        self.history.sync(self.game_id, summary)
         self._schedule_bot()
         self.changed.notify_all()
 
@@ -171,14 +187,85 @@ class App:
 
     def _current_is_bot(self) -> bool:
         cur = self.game.current
+        if self.teams:
+            m = self._cur_member()
+            return bool(m and m["bot"])
         return self._active() and cur is not None and bool(self._pbot(cur))
+
+    # ------------------------------------------------------------- teams
+    def _team_track(self) -> None:
+        """Houd bij wanneer elk team aan de beurt kwam, zodat de leden netjes rouleren (ook na ongedaan maken)."""
+        if not self.teams:
+            return
+        n = len(self.game.events)
+        self.team_turns = [e for e in self.team_turns if e[0] <= n]
+        cur = self.game.current if self._active() else None
+        if cur is None or cur >= len(self.teams):
+            return
+        if not self.team_turns or self.team_turns[-1][1] != cur:
+            self.team_turns.append([n, cur])
+
+    def _team_member(self, i: int) -> int:
+        if not self.teams or i >= len(self.teams):
+            return 0
+        k = sum(1 for e in self.team_turns if e[1] == i)
+        return (k - 1) % len(self.teams[i]["members"]) if k else 0
+
+    def _cur_member(self) -> dict | None:
+        if not self.teams or not self._active():
+            return None
+        cur = self.game.current
+        if cur is None or cur >= len(self.teams):
+            return None
+        return self.teams[cur]["members"][self._team_member(cur)]
+
+    @staticmethod
+    def _clean_teams(raw) -> list:
+        if not isinstance(raw, list):
+            raise GameError("err_teams")
+        teams, seen, tnames = [], set(), set()
+        for i, tm in enumerate(raw[:4]):
+            if not isinstance(tm, dict):
+                raise GameError("err_teams")
+            members = []
+            for m in (tm.get("members") or [])[:4]:
+                n = str((m or {}).get("name") or "").strip()[:24]
+                if not n:
+                    continue
+                try:
+                    lvl = int(m.get("bot") or 0)
+                except (TypeError, ValueError):
+                    raise GameError("err_botlevel")
+                if not 0 <= lvl <= 6:
+                    raise GameError("err_botrange", max=6)
+                if n.lower() in seen:
+                    raise GameError("err_unique")
+                seen.add(n.lower())
+                members.append({"name": n, "bot": lvl})
+            if not members:
+                continue
+            name = str(tm.get("name") or "").strip()[:24] or f"Team {i + 1}"
+            if name.lower() in tnames:
+                raise GameError("err_unique")
+            tnames.add(name.lower())
+            teams.append({"name": name, "members": members})
+        if len(teams) < 2:
+            raise GameError("err_teams")
+        return teams
 
     def _schedule_bot(self) -> None:
         """Plan de volgende actie van een bot (lock is al vastgehouden)."""
         if self._bot_timer:
             self._bot_timer.cancel()
             self._bot_timer = None
-        action = bot.next_action(self.game.state(), self._bot_rng)
+        st = self.game.state()
+        if self.teams:                               # bij teams beslist het lid dat nu gooit
+            m = self._cur_member()
+            cur = self.game.current
+            if not m or not m["bot"] or cur is None:
+                return
+            st["players"][cur]["bot"] = m["bot"]
+        action = bot.next_action(st, self._bot_rng)
         if not action:
             return
         version = self.game.version
@@ -248,10 +335,21 @@ class App:
         g = self.game
         if t == "new_game":
             ng = make_game(cmd.get("mode"))
-            ng.new_game(cmd.get("players") or [], cmd.get("settings"), cmd.get("bots"))
+            settings = cmd.get("settings")
+            if isinstance(settings, dict) and settings.get("numbers") == "random" and not settings.get("seed"):
+                settings = {**settings, "seed": random.randint(1, 2**32 - 1)}       # loten: vast zaadje
+            teams = self._clean_teams(cmd.get("teams")) if cmd.get("teams") else None
+            if teams:
+                ng.new_game([tm["name"] for tm in teams], settings, [0] * len(teams))
+            else:
+                ng.new_game(cmd.get("players") or [], settings, cmd.get("bots"))
             self.game = g = ng
             self.game_id = new_game_id()
-            humans = [self._pname(i) for i in range(len(g.players)) if not self._pbot(i)]
+            self.teams, self.team_turns = teams, []
+            if teams:
+                humans = [m["name"] for tm in teams for m in tm["members"] if not m["bot"]]
+            else:
+                humans = [self._pname(i) for i in range(len(g.players)) if not self._pbot(i)]
             if self.players.ensure(humans):
                 self.history.version += 1
         elif t == "player_walkon":
@@ -285,6 +383,7 @@ class App:
         elif t == "reset":
             g.reset()
             self.game_id = None
+            self.teams, self.team_turns = None, []
         elif t == "clear_history":
             self.history.clear()
             if g.phase == "finished":   # het afgeronde potje op het scherm niet terugzetten
@@ -367,6 +466,10 @@ class App:
         old, new = self.players.rename(name, new_name)   # controleert of de nieuwe naam vrij is
         if old != new:
             self.history.rename(old, new)
+        for tm in self.teams or []:
+            for m in tm["members"]:
+                if not m["bot"] and m["name"].strip().lower() == old.strip().lower():
+                    m["name"] = new
         if names:
             ok = old.strip().lower()
             hit = [i for i, n in enumerate(names) if n.strip().lower() == ok and not (bots[i] if i < len(bots) else 0)]

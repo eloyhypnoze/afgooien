@@ -132,7 +132,9 @@ window.AFGOOIEN_LOCAL = (function () {
     switch (cmd.type) {
         case "new_game": {
           const ng = makeGame(cmd.mode || "afgooien");
-          ng.newGame(cmd.players || [], cmd.settings, cmd.bots);
+          let st = cmd.settings;
+          if (st && st.numbers === "random" && !st.seed) st = Object.assign({}, st, { seed: 1 + Math.floor(Math.random() * 4294967294) });
+          ng.newGame(cmd.players || [], st, cmd.bots);
           g = ng; mode = cmd.mode || "afgooien"; gameId = newId();
           let added = false;
           g.players.filter((p) => !p.bot).forEach((p) => { if (!findP(p.name)) { reg.players.push({ name: p.name, created: nowIso() }); added = true; } });

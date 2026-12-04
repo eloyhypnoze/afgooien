@@ -251,7 +251,7 @@ function render(state) {
 
   const tgt = S.settings.target;
   const cur = S.current !== null ? S.players[S.current] : null;
-  $("banner").textContent = S.instruction || "";
+  $("banner").textContent = teamText(S.instruction || "", cur);
   $("banner").style.borderLeftColor = cur ? COLORS[cur.color % COLORS.length] : "var(--accent)";
 
   const other = isOther();
@@ -263,7 +263,7 @@ function render(state) {
   $("roundpill").textContent = S.phase === "select" ? t(S.tiebreak ? "rp_tie" : "rp_select")
     : S.phase === "play" ? t("rp_round", { n: S.turn_no }) : t("rp_over");
   if (S.phase === "select") {
-    $("phaseinfo").textContent = t(S.tiebreak ? "ph_tie" : "ph_select");
+    $("phaseinfo").textContent = t(S.tiebreak ? "ph_tie" : S.settings.numbers === "random" ? "ph_select_rand" : "ph_select");
   } else if (S.phase === "play") {
     const cp = S.current !== null ? S.players[S.current] : null;
     let tg = "";
@@ -297,7 +297,7 @@ function render(state) {
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="num" style="background:${p.number ? c : "var(--panel2)"};color:${p.number ? "#0b0d10" : "var(--muted)"}">${p.number || "?"}</div>
       <div class="pips">${pipHtml(p, tgt)}</div>
-      <div class="meta">${meta}</div></div>`;
+      <div class="meta">${meta}${teamLine(i)}</div></div>`;
   }).join("");
   }
 
@@ -446,7 +446,7 @@ function renderOther() {
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="side">${side}</div>
       <div class="bigscore">${big}</div>
-      <div class="meta">${meta.map(esc).join(" · ")}${bot}</div></div>`;
+      <div class="meta">${meta.map(esc).join(" · ")}${bot}${teamLine(i)}</div></div>`;
   }).join("");
 }
 
@@ -471,7 +471,7 @@ function renderParty() {
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="side">${p.number && S.mode === "killer" ? `<span class="ls"><small>#</small><b>${p.number}</b></span>` : ""}</div>
       <div class="bigscore ${/♥|✕/.test(big) ? "hearts" : big.length > 4 ? "small" : ""}">${esc(big)}</div>
-      <div class="meta">${meta.map(esc).join(" · ")}${bot}</div></div>`;
+      <div class="meta">${meta.map(esc).join(" · ")}${bot}${teamLine(i)}</div></div>`;
   }).join("");
   const tb = S.table;
   $("ctable").classList.toggle("hidden", !tb);
@@ -677,7 +677,10 @@ function sayPhrases(list, force) {
 // De server bewaart wát er moet spelen; alleen het grote scherm speelt het af met de officiële
 // YouTube-speler (klein maar zichtbaar in beeld). Telefoon en menu bedienen via de server.
 const MUS = { yt: null, ready: false, apiP: null, seq: null, duckN: 0, vol: null, ramp: null, rep: "", err: null,
-  errRun: 0, needShuffle: false };
+  errRun: 0, needShuffle: false, born: 0, tracks: 0, lastVid: "" };
+// Na lang muziek afspelen wordt de YouTube-speler steeds zwaarder (geheugen). Daarom maken we hem af en toe
+// opnieuw, op een moment dat het niet opvalt: bij het begin van een nieuw nummer.
+const MUS_REFRESH_TRACKS = 10, MUS_REFRESH_MS = 40 * 60000;
 const musicHere = () => !REMOTE && !LOCAL;
 function ytApi() {
   if (MUS.apiP) return MUS.apiP;
@@ -701,7 +704,7 @@ async function ytPlayer() {
       MUS.yt = new YT.Player("ytplayer", {
         width: 224, height: 200,
         playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, origin: location.origin },
-        events: { onReady: () => { MUS.ready = true; res(); }, onStateChange: musState, onError: musError },
+        events: { onReady: () => { MUS.ready = true; MUS.born = Date.now(); MUS.tracks = 0; res(); }, onStateChange: musState, onError: musError },
       });
     });
   }
@@ -755,8 +758,39 @@ function musReport() {
   fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type: "music_status", ...o }) }).catch(() => {});
 }
+function musDestroy() {
+  clearInterval(MUS.ramp);
+  if (MUS.yt) { try { MUS.yt.destroy(); } catch (e) { /* */ } }
+  MUS.yt = null; MUS.ready = false; MUS.vol = null; MUS.lastVid = ""; MUS.rep = "";
+  if (!$("ytplayer")) {                                   // destroy() haalt de plek van de speler weg
+    const div = document.createElement("div");
+    div.id = "ytplayer";
+    $("musicdock").insertBefore(div, $("musicdock").firstChild);
+  }
+}
+async function musRefresh() {
+  // nieuw nummer begonnen in een lange sessie: speler vers opbouwen en op dit nummer verdergaan
+  let idx = 0;
+  try { idx = MUS.yt.getPlaylistIndex(); } catch (e) { /* */ }
+  musDestroy();
+  try { await ytPlayer(); } catch (e) { return; }
+  musRestore({ idx: Math.max(0, idx), time: 0 });
+}
 function musState(e) {
   const p = MUS.yt;
+  if (!INTRO.on && e.data === 1) {
+    let vid = "";
+    try { vid = (p.getVideoData() || {}).video_id || ""; } catch (err) { /* */ }
+    if (vid && vid !== MUS.lastVid) {
+      MUS.lastVid = vid;
+      MUS.tracks++;
+      const m = S && S.music;
+      if (m && (m.list || m.videos) && m.playing && (MUS.tracks > MUS_REFRESH_TRACKS || Date.now() - MUS.born > MUS_REFRESH_MS)) {
+        musRefresh();
+        return;
+      }
+    }
+  }
   if (INTRO.on) { if (e.data === 0) showIntro(INTRO.i + 1); else if (e.data === 1) musVolume(false); return; }
   if (e.data === 1) {
     MUS.errRun = 0;
@@ -786,7 +820,7 @@ async function applyMusic() {
   if (MUS.seq === m.seq) { musVolume(true); return; }
   const first = MUS.seq === null;
   MUS.seq = m.seq;
-  if (!has) { if (MUS.yt && MUS.ready) try { MUS.yt.stopVideo(); } catch (e) { /* */ } MUS.rep = ""; return; }
+  if (!has) { musDestroy(); return; }                    // gestopt: speler helemaal weg (geheugen vrij)
   const op = first ? "load" : m.op;
   let p;
   try { p = await ytPlayer(); } catch (e) { MUS.err = "yt"; renderMusic(); return; }
@@ -1092,6 +1126,19 @@ function bindMusic() {
   document.addEventListener("click", (e) => { if (!e.target.closest("#confirm")) $("musicpanel").classList.add("hidden"); });
   addEventListener("resize", placeDock);
   if (/[?&]music=1/.test(location.search)) setTimeout(openMusic, 400);
+  // Vangnet tegen traag worden na een lange avond: is het scherm al uren open, speelt er niets en wordt er
+  // niet gespeeld of geklikt, dan laden we de pagina stilletjes opnieuw (alles staat op de server).
+  if (musicHere()) {
+    const born = Date.now();
+    let touched = Date.now();
+    for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = Date.now(); }, { passive: true, capture: true });
+    setInterval(() => {
+      const m = S && S.music;
+      const idle = Date.now() - touched > 10 * 60000;
+      const calm = S && (S.phase === "setup" || S.phase === "finished") && !(m && m.playing) && !INTRO.on;
+      if (Date.now() - born > 4 * 3600000 && idle && calm) location.reload();
+    }, 5 * 60000);
+  }
 }
 
 // ------------------------------------------------------- walk-ons (X01): eigen nummer + stats bij de start
@@ -1166,8 +1213,10 @@ function maybeIntro() {
   store.set("afgooien.introDone", S.game_id);
   const reg = H.players || [];
   const order = S.order && S.order.length ? S.order : S.players.map((p) => p.index);
-  INTRO.list = order.map((i) => S.players[i]).filter((p) => p && !p.bot)
-    .map((p) => ({ p, wo: (reg.find((r) => nkey(r.name) === nkey(p.name)) || {}).walkon || null }));
+  const people = S.teams                                  // teams: elk (menselijk) teamlid komt op in de kleur van zijn team
+    ? order.flatMap((i) => S.teams[i].members.filter((m) => !m.bot).map((m) => ({ name: m.name, color: S.players[i].color, bot: 0 })))
+    : order.map((i) => S.players[i]).filter((p) => p && !p.bot);
+  INTRO.list = people.map((p) => ({ p, wo: (reg.find((r) => nkey(r.name) === nkey(p.name)) || {}).walkon || null }));
   if (!INTRO.list.length) return;
   INTRO.prev = null;
   if (MUS.yt && MUS.ready) {
@@ -1222,7 +1271,7 @@ function musRestore(prev) {
   $("musicdock").classList.toggle("hidden", !has);
   const p = MUS.yt;
   if (!p || !MUS.ready) return;
-  if (!has) { try { p.stopVideo(); } catch (e) { /* */ } return; }
+  if (!has) { musDestroy(); return; }
   if (MUS.seq !== m.seq) { applyMusic(); return; }          // tijdens de intro iets anders gekozen
   try {
     const go = m.playing;
@@ -1732,9 +1781,26 @@ function toggleFull() {
 }
 function updateFullBtn() { if ($("d_full")) $("d_full").textContent = t(isFull() ? "set_full_exit" : "set_full"); }
 
+// ------------------------------------------------- teams
+const TEAM_KEYS = ["tm_0", "tm_1", "tm_2", "tm_3"];
+// "Team Blauw: gooi..." -> "Eloy (Team Blauw): gooi..."
+function teamText(txt, cur) {
+  if (!S || !S.team_cur || !cur) return txt;
+  const who = `${S.team_cur.name} (${cur.name})`;
+  return txt.includes(cur.name) ? txt.replace(cur.name, who) : t("tm_throws", { name: S.team_cur.name, team: cur.name }) + " · " + txt;
+}          // kleur = COLORS[i]: blauw, oranje, groen, paars
+function teamLine(i) {
+  const tm = S && S.teams ? S.teams[i] : null;
+  if (!tm) return "";
+  const active = S.phase !== "finished";
+  return `<div class="tmembers">${tm.members.map((m, k) =>
+    `<span class="${active && k === tm.cur ? (i === S.current ? "on now" : "on") : ""}">${m.bot ? "🤖 " : ""}${esc(m.name)}</span>`).join("")}</div>`;
+}
 // ------------------------------------------------- statusring en 100+-meter
 function botTurn() {
-  return !!(S && ["select", "play", "bulloff", "shootout"].includes(S.phase) && S.current !== null && S.players[S.current] && S.players[S.current].bot);
+  if (!S || !["select", "play", "bulloff", "shootout"].includes(S.phase) || S.current === null) return false;
+  if (S.teams) return !!(S.team_cur && S.team_cur.bot);
+  return !!(S.players[S.current] && S.players[S.current].bot);
 }
 // [kleur, tekst]: groen = gooien, geel = (nog) niet gooien, rood = probleem
 function boardStatus() {
@@ -1743,14 +1809,14 @@ function boardStatus() {
   const cur = S.players[S.current];
   if (src.enabled && !src.connected) return ["red", t("bs_noconn")];
   if (src.enabled && (src.board_offline || (src.board && /stop|error|fout|calibrat|kalibr/i.test(String(src.board))))) return ["red", t("bs_board", { b: boardName(src) })];
-  if (cur && cur.bot) return ["yellow", t("bs_bot", { name: cur.name })];
+  if (S.teams ? S.team_cur && S.team_cur.bot : cur && cur.bot) return ["yellow", t("bs_bot", { name: S.team_cur ? S.team_cur.name : cur.name })];
   if (S.phase === "shootout" && S.shootout && S.shootout.choice === null) return ["yellow", t("bs_so_choose", { name: cur ? cur.name : "" })];
   if (S.pending) return ["yellow", t("bs_choose")];
   if (isOther() ? S.waiting : ((S.phase === "select" && S.sel_step === "done") || (S.phase === "play" && S.darts.length >= S.settings.darts_per_turn))) {
     return ["yellow", t("bs_takeout")];
   }
   if (src.enabled && src.board && /takeout/i.test(String(src.board))) return ["yellow", t("bs_takeout")];
-  return ["green", cur ? t("bs_go", { name: cur.name }) : t("bs_go2")];
+  return ["green", cur ? t("bs_go", { name: S.team_cur ? S.team_cur.name : cur.name }) : t("bs_go2")];
 }
 // Status van de Autodarts-detectie zoals Autodarts hem geeft, plus "niet verbonden" in de eigen taal.
 // Autodarts-bediening (klik op de statuspil): aan/uit, reset, kalibreren, herstarten
@@ -1812,6 +1878,9 @@ async function loadHistory(force) {
   try {
     if (!force && S && S.history_version === H.version) return;
     H = LOCAL ? await LOCAL.history() : await (await fetch("/api/history", { cache: "no-store" })).json();
+    // teampotjes tellen niet mee in de persoonlijke statistieken
+    H.teamGames = (H.games || []).filter((g) => g.teams);
+    H.games = (H.games || []).filter((g) => !g.teams);
     if (!$("stats").classList.contains("hidden")) renderStats();
     updateTodayLine();
     if (S && S.phase === "setup" && view === "home") updateHome();
@@ -2666,7 +2735,10 @@ function x01Chips(st) {
   if (st.walkon === "on") c.push(t("chip_wo"));
   return c;
 }
+let afgNumbers = "throw";
 function renderLobbyMode() {
+  $("afg_target_v").textContent = $("target").value;
+  document.querySelectorAll("#afgcard [data-afgseg] button").forEach((b) => b.classList.toggle("on", b.dataset.v === afgNumbers));
   updateOrderHint();
   $("afgcard").classList.toggle("hidden", lobbyMode !== "afgooien");
   $("x01card").classList.toggle("hidden", lobbyMode !== "x01");
@@ -2703,6 +2775,7 @@ function lobbyStep(key, d) {
     x01Set.start = X01_SCORES[Math.max(0, Math.min(X01_SCORES.length - 1, (i < 0 ? 5 : i) + d))];
   } else if (key === "legs") x01Set.legs = Math.max(1, Math.min(11, x01Set.legs + d));
   else if (key === "sets") x01Set.sets = Math.max(1, Math.min(7, x01Set.sets + d));
+  else if (key === "afgtarget") $("target").value = Math.max(1, Math.min(20, (+$("target").value || 5) + d));
   else if (key === "rounds") cuSet.rounds = Math.max(1, Math.min(30, cuSet.rounds + d));
   else if (key === "block") { cuSet.block = Math.max(1, Math.min(30, cuSet.block + d)); cuSet.elim = cuSet.block; }
   renderLobbyMode();
@@ -2718,11 +2791,31 @@ const botName = (lvl, taken) => {
 function rowNames(except) {
   return new Set([...$("names").children].filter((li) => li !== except).map((li) => li.querySelector("input").value.trim().toLowerCase()));
 }
-function addName(value = "", bot = 0) {
+function paintTeams() {
+  $("teamrow").classList.toggle("hidden", !!LOCAL);            // testversie: geen teams
+  const on = $("teammode").checked && !LOCAL;
+  $("names").classList.toggle("teamson", on);
+  $("teamhint").classList.toggle("hidden", !on);
+  $("randrow").classList.toggle("dim", on);
+  // gebruikte teams aaneengesloten houden: het eerste gebruikte team is altijd blauw, enz.
+  const lis = [...$("names").children];
+  const used = [0, 1, 2, 3].filter((k) => lis.some((li) => +li.dataset.team === k));
+  lis.forEach((li) => {
+    const k = +li.dataset.team, pos = used.indexOf(k);
+    const b = li.querySelector(".tbtn");
+    b.style.setProperty("--tc", COLORS[pos % COLORS.length]);
+    b.textContent = t(TEAM_KEYS[pos]).replace(/^Team /, "");
+    b.title = t("tm_pick");
+  });
+  const sizes = used.map((k) => lis.filter((li) => +li.dataset.team === k).length);
+  $("teamhint").textContent = used.length < 2 ? t("tm_need2") : used.map((k, i) => `${t(TEAM_KEYS[i])} (${sizes[i]})`).join(" vs ");
+}
+function addName(value = "", bot = 0, team = null) {
   const ol = $("names");
   const li = document.createElement("li");
   const idx = ol.children.length;
   li.innerHTML = `<span class="dot" style="background:${COLORS[idx % COLORS.length]}"></span>
+    <button type="button" class="tbtn"></button>
     <input maxlength="24"><select class="ptype">${ptypeOptions()}</select>
     <button class="ghost">✕</button>`;
   relabelRow(li, idx);
@@ -2737,12 +2830,15 @@ function addName(value = "", bot = 0) {
     if (lvl && (!v || BOT_RE.test(v))) inp.value = botName(lvl, rowNames(li));
     if (!lvl && BOT_RE.test(v)) inp.value = "";
   };
-  li.querySelector("button").onclick = () => { li.remove(); recolor(); if (S) renderLobbyInfo(); renderChips(); };
+  li.dataset.team = String(team != null ? team : idx % 2);
+  li.querySelector(".tbtn").onclick = () => { li.dataset.team = String((+li.dataset.team + 1) % 4); paintTeams(); };
+  li.querySelector("button.ghost").onclick = () => { li.remove(); recolor(); paintTeams(); if (S) renderLobbyInfo(); renderChips(); };
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); if (li === ol.lastElementChild) { addName(); ol.lastElementChild.querySelector("input").focus(); } }
   });
   ol.appendChild(li);
   if (S) renderLobbyInfo();
+  paintTeams();
   return li;
 }
 function addBot() {
@@ -2782,10 +2878,13 @@ function fillSetup() {
   if (!Array.isArray(players)) players = store.get("afgooien.names", ["", ""]).map((n) => ({ name: n, bot: 0 }));
   if (players.length < 2) players = [{ name: "", bot: 0 }, { name: "", bot: 0 }];
   $("names").innerHTML = "";
-  players.forEach((p) => addName(p.name || "", p.bot || 0));
+  players.forEach((p) => addName(p.name || "", p.bot || 0, p.team));
+  $("teammode").checked = !!store.get("afgooien.teammode", false);
+  paintTeams();
   const st = store.get("afgooien.settings", null);
   if (st) {
     $("target").value = st.target; $("dpt").value = st.darts_per_turn; $("elim").value = st.elimination;
+    afgNumbers = st.numbers === "random" ? "random" : "throw";
     $("r_miss").checked = st.miss_penalty !== false; $("r_bull").checked = st.bull_bonus !== false; $("r_ton").checked = st.ton_bonus !== false;
   }
 }
@@ -2807,15 +2906,24 @@ function updateOrderHint() {
 }
 function startGame() {
   $("setuperr").textContent = "";
-  const rows = [...$("names").children].map((li) => ({ name: li.querySelector("input").value.trim(), bot: +li.querySelector("select").value }))
-    .filter((r) => r.name);
+  const teamOn = $("teammode").checked && !LOCAL;
+  const rows = [...$("names").children].map((li) => ({ name: li.querySelector("input").value.trim(), bot: +li.querySelector("select").value,
+    team: +(li.dataset.team || 0) })).filter((r) => r.name);
   const settings = {
     target: +$("target").value || 5, darts_per_turn: +$("dpt").value || 3, elimination: $("elim").value,
     miss_penalty: $("r_miss").checked, bull_bonus: $("r_bull").checked, ton_bonus: $("r_ton").checked,
+    numbers: afgNumbers,
   };
   store.set("afgooien.players", rows);
   if (lobbyMode === "afgooien") store.set("afgooien.settings", settings);
   const st = lobbyMode === "x01" ? { ...x01Set } : lobbyMode === "countup" ? { ...cuSet } : lobbyMode === "free" ? {} : PARTY.includes(lobbyMode) ? { ...partySet[lobbyMode] } : settings;
+  if (teamOn) {
+    // teams in volgorde A, B, C, D (lege overslaan); naam volgt de kleur die het team in het spel krijgt
+    const used = [0, 1, 2, 3].filter((k) => rows.some((r) => r.team === k));
+    const teams = used.map((k, i) => ({ name: t(TEAM_KEYS[i]), members: rows.filter((r) => r.team === k).map((r) => ({ name: r.name, bot: r.bot })) }));
+    send({ type: "new_game", mode: lobbyMode, teams, settings: st });
+    return;
+  }
   const order = randomOrderUsed(lobbyMode, st) ? shuffled(rows) : rows;
   send({ type: "new_game", mode: lobbyMode, players: order.map((r) => r.name), bots: order.map((r) => r.bot), settings: st });
 }
@@ -2823,6 +2931,7 @@ function startGame() {
 // ------------------------------------------------------------------ events
 function bind() {
   $("addname").onclick = () => addName();
+  $("teammode").onchange = (e) => { store.set("afgooien.teammode", e.target.checked); paintTeams(); };
   $("randorder").onchange = (e) => { store.set("afgooien.randomOrder", e.target.checked); updateOrderHint(); };
   applyI18n();
   applyScale();
@@ -2872,6 +2981,7 @@ function bind() {
   $("again").onclick = () => {
     const st = { ...S.settings };
     delete st.seed;                       // nieuwe willekeurige doubles / finishes / nummers
+    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members })), settings: st }); return; }
     const ps = randomOrderUsed(S.mode || "afgooien", st) ? shuffled(S.players) : S.players;
     send({ type: "new_game", mode: S.mode || "afgooien", players: ps.map((p) => p.name), bots: ps.map((p) => p.bot || 0), settings: st });
   };
@@ -2955,6 +3065,7 @@ function bind() {
     const st = e.target.closest("[data-step]");
     if (st) { lobbyStep(st.dataset.step, +st.dataset.d); return; }
     const sg = e.target.closest(".seg button");
+    if (sg && sg.parentElement.dataset.afgseg) { afgNumbers = sg.dataset.v; renderLobbyMode(); return; }
     if (sg && sg.parentElement.dataset.cuseg) { cuSet.elim = +sg.dataset.v ? cuSet.block : 0; renderLobbyMode(); return; }
     if (sg) { x01Set[sg.parentElement.dataset.seg] = sg.dataset.v; renderLobbyMode(); }
   });

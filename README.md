@@ -197,16 +197,26 @@ Alle spellen werken met 1 t/m 8 spelers en bots. Botniveaus zijn daar een
 3-pijlsgemiddelde: niveau 1 ≈ 25, 2 ≈ 35, 3 ≈ 45, 4 ≈ 55, 5 ≈ 65, 6 ≈ 80. Het scorebord heeft
 per spel een eigen ranglijst, prijzen en potjeslijst (kies het spel rechtsboven).
 
+## Teams (alle spellen)
+
+Zet in de lobby **Teams** aan en klik bij elke speler op het teamknopje (Blauw, Oranje, Groen, Paars) om
+de teams te maken, bijvoorbeeld 2 tegen 2, of 2 spelers tegen 2 bots. Elk team speelt als één deelnemer
+met een gezamenlijke score; de leden gooien om de beurt (bij 2 tegen 2: A1, B1, A2, B2, A1, …). Op het
+scherm en de telefoon zie je wie er voor zijn team gooit. Bots in een team gooien vanzelf als zij aan de
+beurt zijn. Max. 4 teams van 4. Teampotjes staan in de geschiedenis, maar tellen niet mee in de
+persoonlijke statistieken.
+
 ## Spelregels (zoals ingebouwd)
 
 1. **Nummer kiezen**: elke speler gooit één pijl met zijn verkeerde arm. Het
    nummer dat je raakt is van jou. Bull, mis of een nummer dat al van iemand is:
-   opnieuw gooien.
+   opnieuw gooien. Of zet in de lobby **Nummers: Loten** aan, dan krijgt iedereen een
+   willekeurig nummer en gaat het meteen door naar de bull-gooi.
 2. **Bull-gooi**: daarna één pijl zo dicht mogelijk bij de bullseye. Wie het
    dichtst bij is begint, de rest volgt op afstand. Gelijk om de eerste plek:
    die spelers gooien opnieuw.
 3. **Punten halen**: om de beurt 3 pijlen. Op je eigen nummer: single 1, dubbel 2,
-   triple 3 punten, maximaal 5.
+   triple 3 punten, maximaal 5 (in de lobby in te stellen van 1 tot 20, bijv. 10 voor een langer potje).
 4. **Afgooien**: zodra je 5 punten hebt (ook midden in je beurt) haal je met
    treffers op andermans nummer punten bij hen weg. **Af ben je alleen door een andere
    speler**: hij zet je op 0 (met een pijl op je nummer of met bonuspunten), of hij raakt
@@ -366,6 +376,10 @@ Na een update: nieuwe versie uitpakken (over de oude heen) en `sudo systemctl re
 
 Het versienummer staat linksonder in beeld (en in `afgooien/__init__.py`).
 
+- **1.44**: teams in alle spellen (bijv. 2 tegen 2, of 2 spelers tegen 2 bots); Afgooien: punten om te halen
+  (1-20) direct in de lobby en nummers loten in plaats van gooien; muziek: de YouTube-speler wordt na een
+  tijdje vers opgebouwd en helemaal opgeruimd als de muziek stopt, de browsercache wordt bij het opstarten
+  geleegd (max. 64 MB) en het scherm laadt zichzelf na uren zonder gebruik stilletjes opnieuw
 - **1.43**: walk-ons bij X01: eigen opkomstnummer per speler (stukje van max. 30 s) met een intro en stats
 - **1.42**: inloggen met je YouTube-account in de muziekknop: zoeken, je eigen afspeellijsten (ook privé) en
   "Vind ik leuk", nummers per afspeellijst kiezen; muziekvenster met tabbladen

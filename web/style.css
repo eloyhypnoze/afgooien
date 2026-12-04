@@ -867,3 +867,15 @@ button.pill:hover { border-color: var(--accent); }
 @media (max-width: 1100px) { .introin { width: 88vw; } .intro_stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .wo_time .row button { width: auto; flex: 0 0 auto; padding: .45em .9em; }
 .wocard .row button { width: auto; flex: 0 0 auto; }
+
+/* teams */
+.names .tbtn { display: none; }
+.names.teamson .tbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 5.4rem; padding: .35em .6em; border-radius: 999px;
+  background: color-mix(in srgb, var(--tc, #4f9cff) 22%, transparent); border: 1.5px solid var(--tc, #4f9cff); color: #fff; font-weight: 800; font-size: .82rem; }
+.names.teamson .dot { display: none; }
+.teamhint { margin: .2rem 0 0; font-weight: 700; }
+#randrow.dim { opacity: .45; pointer-events: none; }
+.tmembers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.tmembers span { font-size: .78rem; padding: .12rem .5rem; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); }
+.tmembers span.on { color: var(--text); background: color-mix(in srgb, var(--pc, #4f9cff) 30%, transparent); }
+.tmembers span.now { box-shadow: 0 0 0 1.5px var(--pc, #4f9cff); font-weight: 800; }

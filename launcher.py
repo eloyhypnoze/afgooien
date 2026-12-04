@@ -75,12 +75,25 @@ def pi_flags(machine: str | None = None, env: dict | None = None) -> list[str]:
         return []
     flags = ["--disable-background-networking", "--disable-component-update", "--disable-sync",
              "--disable-default-apps", "--disable-extensions", "--no-pings",
-             "--disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication"]
+             "--disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication",
+             "--disk-cache-size=67108864"]               # schijfcache max. 64 MB (YouTube vult hem anders vol)
     if env.get("AFGOOIEN_GPU", "1") != "0":
         flags += ["--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
     if env.get("WAYLAND_DISPLAY"):                 # kiosk (cage) is een Wayland-scherm
         flags.append("--ozone-platform=wayland")
     return flags
+
+
+def clear_cache(profile: Path) -> None:
+    """Gooi de browsercache weg bij het opstarten (muziek/YouTube laat die anders groeien en traag worden).
+    Inlog-cookies en instellingen blijven staan."""
+    import shutil
+    for sub in ("Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache",
+                "ShaderCache"):
+        for base in (profile, profile / "Default"):
+            p = base / sub
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
 
 
 def open_window(url: str, browser: str, kiosk: bool, profile: Path) -> subprocess.Popen | None:
@@ -90,6 +103,7 @@ def open_window(url: str, browser: str, kiosk: bool, profile: Path) -> subproces
         webbrowser.open(url)
         return None
     profile.mkdir(parents=True, exist_ok=True)
+    clear_cache(profile)
     args = [exe, f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
             "--autoplay-policy=no-user-gesture-required",      # stem en geluid zonder eerst te klikken
             "--disable-features=Translate", "--window-size=1600,950",

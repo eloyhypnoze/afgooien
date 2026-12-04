@@ -876,6 +876,18 @@ button.pill:hover { border-color: var(--accent); }
 .wo_time .row button { width: auto; flex: 0 0 auto; padding: .45em .9em; }
 .wocard .row button { width: auto; flex: 0 0 auto; }
 
+/* teams */
+.names .tbtn { display: none; }
+.names.teamson .tbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 5.4rem; padding: .35em .6em; border-radius: 999px;
+  background: color-mix(in srgb, var(--tc, #4f9cff) 22%, transparent); border: 1.5px solid var(--tc, #4f9cff); color: #fff; font-weight: 800; font-size: .82rem; }
+.names.teamson .dot { display: none; }
+.teamhint { margin: .2rem 0 0; font-weight: 700; }
+#randrow.dim { opacity: .45; pointer-events: none; }
+.tmembers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.tmembers span { font-size: .78rem; padding: .12rem .5rem; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); }
+.tmembers span.on { color: var(--text); background: color-mix(in srgb, var(--pc, #4f9cff) 30%, transparent); }
+.tmembers span.now { box-shadow: 0 0 0 1.5px var(--pc, #4f9cff); font-weight: 800; }
+
 </style>
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
 </head>
@@ -1230,6 +1242,8 @@ button.pill:hover { border-color: var(--accent); }
           <button id="addname" class="bigbtn" data-i18n="add_player"></button>
           <button id="addbot" class="bigbtn" data-i18n="add_bot"></button>
         </div>
+        <label class="switch" id="teamrow"><input id="teammode" type="checkbox"><span class="sl"></span><span data-i18n="lobby_teams"></span></label>
+        <p class="sub small hidden teamhint" id="teamhint"></p>
         <p class="sub small" id="lobbyorder" data-i18n="lobby_order"></p>
         <label class="switch" id="randrow"><input id="randorder" type="checkbox" checked><span class="sl"></span><span data-i18n="lobby_random"></span></label>
       </div>
@@ -1287,6 +1301,12 @@ button.pill:hover { border-color: var(--accent); }
         <div class="card rulescard" id="afgcard">
           <div class="cardhead"><h2>Afgooien</h2><span class="tag tag-party" data-i18n="tag_party"></span></div>
           <p class="sub" data-i18n="rules_sub"></p>
+          <div class="xset afgset">
+            <div class="xrow"><span class="xl" data-i18n="s_target_lbl"></span>
+              <div class="stepper big"><button data-step="afgtarget" data-d="-1">−</button><span class="val" id="afg_target_v"></span><button data-step="afgtarget" data-d="1">+</button></div></div>
+            <div class="xrow"><span class="xl" data-i18n="s_numbers"></span>
+              <div class="seg" data-afgseg="numbers"><button data-v="throw" data-i18n="n_throw"></button><button data-v="random" data-i18n="n_random"></button></div></div>
+          </div>
           <div class="extrarules">
             <div class="ertitle" data-i18n="rules_extra"></div>
             <label class="switch"><input id="r_ton" type="checkbox" checked><span class="sl"></span><span data-i18n="r_ton"></span></label>
@@ -1295,7 +1315,7 @@ button.pill:hover { border-color: var(--accent); }
           </div>
           <details class="settings">
             <summary data-i18n="more_settings"></summary>
-            <label><span data-i18n="s_target"></span> <input id="target" type="number" min="1" max="15" value="5"></label>
+            <input id="target" type="hidden" value="5">
             <label><span data-i18n="s_dpt"></span> <input id="dpt" type="number" min="1" max="6" value="3"></label>
             <label><span data-i18n="s_elim"></span>
               <select id="elim">
@@ -1527,7 +1547,7 @@ window.AFGOOIEN_MESSAGES = {
     "err_mult": "Ongeldige vermenigvuldiger",
     "err_number": "Ongeldig nummer: {number}",
     "err_settings": "Ongeldige instellingen",
-    "err_target": "Aantal punten moet tussen 1 en 15 liggen",
+    "err_target": "Aantal punten moet tussen 1 en 20 liggen",
     "err_dpt": "Pijlen per beurt moet tussen 1 en 6 liggen",
     "err_elim": "Onbekende regel voor afgooien",
     "err_botlevel": "Ongeldig botniveau",
@@ -1804,7 +1824,11 @@ window.AFGOOIEN_MESSAGES = {
     "err_music_none": "Er speelt nu geen muziek",
     "err_music_nofav": "Alleen links kun je als favoriet bewaren; je eigen afspeellijsten staan al onder Mijn muziek",
     "err_yt": "YouTube: {code}",
-    "err_walkon_link": "Kies een los nummer (geen afspeellijst) als walk-on"
+    "err_walkon_link": "Kies een los nummer (geen afspeellijst) als walk-on",
+    "l_rand_number": "{name} heeft geloot: nummer {number}",
+    "l_rand_bull": "{name}: gooi zo dicht mogelijk bij de bullseye",
+    "s_rand_bull": "{name}, naar de bull",
+    "err_teams": "Maak minstens 2 teams met elk minstens één speler (maximaal 4 teams van 4)"
   },
   "en": {
     "lbl_miss": "Miss",
@@ -1819,7 +1843,7 @@ window.AFGOOIEN_MESSAGES = {
     "err_mult": "Invalid multiplier",
     "err_number": "Invalid number: {number}",
     "err_settings": "Invalid settings",
-    "err_target": "Target points must be between 1 and 15",
+    "err_target": "Points must be between 1 and 20",
     "err_dpt": "Darts per turn must be between 1 and 6",
     "err_elim": "Unknown knock-out rule",
     "err_botlevel": "Invalid bot level",
@@ -2096,7 +2120,11 @@ window.AFGOOIEN_MESSAGES = {
     "err_music_none": "No music is playing right now",
     "err_music_nofav": "Only links can be saved as favourites; your own playlists are already under My music",
     "err_yt": "YouTube: {code}",
-    "err_walkon_link": "Pick a single song (not a playlist) as walk-on"
+    "err_walkon_link": "Pick a single song (not a playlist) as walk-on",
+    "l_rand_number": "{name} drew number {number}",
+    "l_rand_bull": "{name}: throw as close to the bullseye as you can",
+    "s_rand_bull": "{name}, go for the bull",
+    "err_teams": "Make at least 2 teams with at least one player each (at most 4 teams of 4)"
   }
 }
 ;
@@ -2227,14 +2255,29 @@ window.AFGOOIEN_MESSAGES = {
     }
   }
 
+  // Mulberry32: zelfde reeks als seeded_rng in engine.py (voor het loten van nummers)
+  function seededRng(seed) {
+    let a = seed | 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
   function settingsFromDict(d) {
     d = d || {};
-    const s = { target: 5, darts_per_turn: 3, elimination: "any", miss_penalty: true, bull_bonus: true, ton_bonus: true };
+    const s = { target: 5, darts_per_turn: 3, elimination: "any", miss_penalty: true, bull_bonus: true, ton_bonus: true,
+      numbers: "throw", seed: 0 };
     s.target = toInt(getd(d, "target", s.target), "err_settings");
     s.darts_per_turn = toInt(getd(d, "darts_per_turn", s.darts_per_turn), "err_settings");
     s.elimination = String(getd(d, "elimination", s.elimination));
     for (const k of ["miss_penalty", "bull_bonus", "ton_bonus"]) s[k] = !!getd(d, k, s[k]);
-    if (!(s.target >= 1 && s.target <= 15)) throw new GameError("err_target");
+    s.numbers = String(getd(d, "numbers", s.numbers));
+    s.seed = Number(BigInt.asUintN(32, BigInt(toInt(getd(d, "seed", s.seed), "err_settings"))));
+    if (!["throw", "random"].includes(s.numbers)) throw new GameError("err_settings");
+    if (!(s.target >= 1 && s.target <= 20)) throw new GameError("err_target");
     if (!(s.darts_per_turn >= 1 && s.darts_per_turn <= 6)) throw new GameError("err_dpt");
     if (!ELIMINATION_RULES.includes(s.elimination)) throw new GameError("err_elim");
     return s;
@@ -2398,6 +2441,17 @@ window.AFGOOIEN_MESSAGES = {
         this.sel_queue = this.players.map((_, i) => i);
         this.sel_step = "number";
         this._say("start", "l_new", null, { names: data.names.slice() });
+        if (this.settings.numbers === "random") {
+          const rng = seededRng(this.settings.seed);
+          const free = Array.from({ length: 20 }, (_, i) => i + 1);
+          for (const p of this.players) {
+            p.number = free.splice(Math.floor(rng() * free.length), 1)[0];
+            this._say("good", "l_rand_number", null, { name: p.name, number: p.number });
+          }
+          this.sel_step = "bull";
+          this._say("turn", "l_rand_bull", "s_rand_bull", { name: this.players[0].name });
+          return true;
+        }
         this._say("turn", "l_wrong_arm", "s_wrong_arm", { name: this.players[0].name });
         return true;
       }
@@ -2444,8 +2498,10 @@ window.AFGOOIEN_MESSAGES = {
       this.sel_dart_events = [];
       if (this.sel_queue.length) {
         const nxt = this.players[this.sel_queue[0]];
-        this.sel_step = this.tiebreak ? "bull" : "number";
+        const rand = this.settings.numbers === "random";
+        this.sel_step = this.tiebreak || rand ? "bull" : "number";
         if (this.tiebreak) this._say("turn", "l_tie_retry", "s_tie_retry", { name: nxt.name });
+        else if (rand) this._say("turn", "l_rand_bull", "s_rand_bull", { name: nxt.name });
         else this._say("turn", "l_wrong_arm", "s_wrong_arm", { name: nxt.name });
         return true;
       }
@@ -4673,7 +4729,7 @@ window.AFGOOIEN_LOCAL = (function () {
     const s = g.state(lang);
     if (extraNotice && !s.notice) s.notice = tr(lang, extraNotice);
     s.source = { enabled: false, mode: "test" };
-    s.app_version = "1.43";
+    s.app_version = "1.44";
     s.history_version = hver;
     s.key = g.version + "." + (n++);
     return s;
@@ -4701,7 +4757,9 @@ window.AFGOOIEN_LOCAL = (function () {
     switch (cmd.type) {
         case "new_game": {
           const ng = makeGame(cmd.mode || "afgooien");
-          ng.newGame(cmd.players || [], cmd.settings, cmd.bots);
+          let st = cmd.settings;
+          if (st && st.numbers === "random" && !st.seed) st = Object.assign({}, st, { seed: 1 + Math.floor(Math.random() * 4294967294) });
+          ng.newGame(cmd.players || [], st, cmd.bots);
           g = ng; mode = cmd.mode || "afgooien"; gameId = newId();
           let added = false;
           g.players.filter((p) => !p.bot).forEach((p) => { if (!findP(p.name)) { reg.players.push({ name: p.name, created: nowIso() }); added = true; } });
@@ -4798,6 +4856,10 @@ window.AFGOOIEN_UI = {
     mu_hint: "Tip: in YouTube Music bij een nummer of afspeellijst op Delen → Link kopiëren tikken en hier (of op je telefoon) plakken. Afspeellijsten moeten openbaar of verborgen zijn, niet privé. Zolang er muziek speelt, staat er een klein YouTube-spelertje in beeld; dat is een regel van YouTube.",
     mob_music: "Muziek",
     mmu_full: "Zoeken & mijn afspeellijsten",
+    lobby_teams: "Teams (bijv. 2 tegen 2)", tm_0: "Team Blauw", tm_1: "Team Oranje", tm_2: "Team Groen", tm_3: "Team Paars",
+    tm_pick: "Klik om van team te wisselen", tm_need2: "Klik op het teamknopje bij een speler om de teams te maken (minstens 2).",
+    tm_throws: "🎯 {name} gooit voor {team}", s_numbers: "Nummers", n_throw: "Gooien met je verkeerde arm", n_random: "Loten",
+    s_target_lbl: "Punten om te halen",
     x_walkon: "Walk-on", chip_wo: "Walk-ons", xh_wo: " Walk-on: aan het begin komt elke speler op met zijn eigen nummer (in te stellen bij Spelers) en een paar van zijn beste stats.",
     wo_btn: "Walk-on", wo_title: "Walk-on: {name}", wo_none: "Nog geen walk-on gekozen. Zoek hieronder een nummer of plak een link.",
     wo_from: "vanaf {t} · {d} sec", wo_start: "Begint bij", wo_dur: "Lengte", wo_try: "▶ Probeer", wo_save: "Opslaan", wo_remove: "Geen walk-on",
@@ -4879,6 +4941,7 @@ window.AFGOOIEN_UI = {
     rp_tie: "Herkansing bull", rp_select: "Nummers kiezen", rp_round: "Ronde {n}", rp_over: "Afgelopen",
     ph_tie: "Herkansing: de gelijke spelers gooien opnieuw op de bullseye",
     ph_select: "Stap 1: nummer kiezen met je verkeerde arm, daarna één pijl op de bullseye",
+    ph_select_rand: "De nummers zijn geloot: iedereen gooit nu één pijl zo dicht mogelijk bij de bullseye",
     ph_play: "Haal {t} punten op je eigen nummer (S=1, D=2, T=3), dan gooi je de anderen naar 0",
     ph_targets: "🎯 Afgooien: {list}", pt: "pt",
     pm_bull: "Bull: {mm}", pm_tobull: "nog op de bull gooien", pm_nonum: "nog geen nummer",
@@ -5093,6 +5156,10 @@ window.AFGOOIEN_UI = {
     mu_hint: "Tip: in YouTube Music tap Share → Copy link on a song or playlist and paste it here (or on your phone). Playlists must be public or unlisted, not private. While music plays, a small YouTube player stays on screen; that is a YouTube rule.",
     mob_music: "Music",
     mmu_full: "Search & my playlists",
+    lobby_teams: "Teams (e.g. 2 vs 2)", tm_0: "Team Blue", tm_1: "Team Orange", tm_2: "Team Green", tm_3: "Team Purple",
+    tm_pick: "Click to switch team", tm_need2: "Click the team button next to a player to make the teams (at least 2).",
+    tm_throws: "🎯 {name} throws for {team}", s_numbers: "Numbers", n_throw: "Throw with your wrong arm", n_random: "Draw at random",
+    s_target_lbl: "Points to reach",
     x_walkon: "Walk-on", chip_wo: "Walk-ons", xh_wo: " Walk-on: at the start every player walks on to their own song (set under Players) with a few of their best stats.",
     wo_btn: "Walk-on", wo_title: "Walk-on: {name}", wo_none: "No walk-on chosen yet. Search for a song below or paste a link.",
     wo_from: "from {t} · {d} sec", wo_start: "Starts at", wo_dur: "Length", wo_try: "▶ Try", wo_save: "Save", wo_remove: "No walk-on",
@@ -5171,6 +5238,7 @@ window.AFGOOIEN_UI = {
     rp_tie: "Bull rethrow", rp_select: "Picking numbers", rp_round: "Round {n}", rp_over: "Finished",
     ph_tie: "Rethrow: the tied players throw at the bullseye again",
     ph_select: "Step 1: pick your number with your wrong arm, then one dart at the bullseye",
+    ph_select_rand: "The numbers have been drawn: everyone now throws one dart as close to the bullseye as possible",
     ph_play: "Score {t} points on your own number (S=1, D=2, T=3), then knock the others down to 0",
     ph_targets: "🎯 Targets: {list}", pt: "pt",
     pm_bull: "Bull: {mm}", pm_tobull: "still to throw at the bull", pm_nonum: "no number yet",
@@ -5593,7 +5661,7 @@ function render(state) {
 
   const tgt = S.settings.target;
   const cur = S.current !== null ? S.players[S.current] : null;
-  $("banner").textContent = S.instruction || "";
+  $("banner").textContent = teamText(S.instruction || "", cur);
   $("banner").style.borderLeftColor = cur ? COLORS[cur.color % COLORS.length] : "var(--accent)";
 
   const other = isOther();
@@ -5605,7 +5673,7 @@ function render(state) {
   $("roundpill").textContent = S.phase === "select" ? t(S.tiebreak ? "rp_tie" : "rp_select")
     : S.phase === "play" ? t("rp_round", { n: S.turn_no }) : t("rp_over");
   if (S.phase === "select") {
-    $("phaseinfo").textContent = t(S.tiebreak ? "ph_tie" : "ph_select");
+    $("phaseinfo").textContent = t(S.tiebreak ? "ph_tie" : S.settings.numbers === "random" ? "ph_select_rand" : "ph_select");
   } else if (S.phase === "play") {
     const cp = S.current !== null ? S.players[S.current] : null;
     let tg = "";
@@ -5639,7 +5707,7 @@ function render(state) {
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="num" style="background:${p.number ? c : "var(--panel2)"};color:${p.number ? "#0b0d10" : "var(--muted)"}">${p.number || "?"}</div>
       <div class="pips">${pipHtml(p, tgt)}</div>
-      <div class="meta">${meta}</div></div>`;
+      <div class="meta">${meta}${teamLine(i)}</div></div>`;
   }).join("");
   }
 
@@ -5788,7 +5856,7 @@ function renderOther() {
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="side">${side}</div>
       <div class="bigscore">${big}</div>
-      <div class="meta">${meta.map(esc).join(" · ")}${bot}</div></div>`;
+      <div class="meta">${meta.map(esc).join(" · ")}${bot}${teamLine(i)}</div></div>`;
   }).join("");
 }
 
@@ -5813,7 +5881,7 @@ function renderParty() {
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="side">${p.number && S.mode === "killer" ? `<span class="ls"><small>#</small><b>${p.number}</b></span>` : ""}</div>
       <div class="bigscore ${/♥|✕/.test(big) ? "hearts" : big.length > 4 ? "small" : ""}">${esc(big)}</div>
-      <div class="meta">${meta.map(esc).join(" · ")}${bot}</div></div>`;
+      <div class="meta">${meta.map(esc).join(" · ")}${bot}${teamLine(i)}</div></div>`;
   }).join("");
   const tb = S.table;
   $("ctable").classList.toggle("hidden", !tb);
@@ -6019,7 +6087,10 @@ function sayPhrases(list, force) {
 // De server bewaart wát er moet spelen; alleen het grote scherm speelt het af met de officiële
 // YouTube-speler (klein maar zichtbaar in beeld). Telefoon en menu bedienen via de server.
 const MUS = { yt: null, ready: false, apiP: null, seq: null, duckN: 0, vol: null, ramp: null, rep: "", err: null,
-  errRun: 0, needShuffle: false };
+  errRun: 0, needShuffle: false, born: 0, tracks: 0, lastVid: "" };
+// Na lang muziek afspelen wordt de YouTube-speler steeds zwaarder (geheugen). Daarom maken we hem af en toe
+// opnieuw, op een moment dat het niet opvalt: bij het begin van een nieuw nummer.
+const MUS_REFRESH_TRACKS = 10, MUS_REFRESH_MS = 40 * 60000;
 const musicHere = () => !REMOTE && !LOCAL;
 function ytApi() {
   if (MUS.apiP) return MUS.apiP;
@@ -6043,7 +6114,7 @@ async function ytPlayer() {
       MUS.yt = new YT.Player("ytplayer", {
         width: 224, height: 200,
         playerVars: { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, origin: location.origin },
-        events: { onReady: () => { MUS.ready = true; res(); }, onStateChange: musState, onError: musError },
+        events: { onReady: () => { MUS.ready = true; MUS.born = Date.now(); MUS.tracks = 0; res(); }, onStateChange: musState, onError: musError },
       });
     });
   }
@@ -6097,8 +6168,39 @@ function musReport() {
   fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type: "music_status", ...o }) }).catch(() => {});
 }
+function musDestroy() {
+  clearInterval(MUS.ramp);
+  if (MUS.yt) { try { MUS.yt.destroy(); } catch (e) { /* */ } }
+  MUS.yt = null; MUS.ready = false; MUS.vol = null; MUS.lastVid = ""; MUS.rep = "";
+  if (!$("ytplayer")) {                                   // destroy() haalt de plek van de speler weg
+    const div = document.createElement("div");
+    div.id = "ytplayer";
+    $("musicdock").insertBefore(div, $("musicdock").firstChild);
+  }
+}
+async function musRefresh() {
+  // nieuw nummer begonnen in een lange sessie: speler vers opbouwen en op dit nummer verdergaan
+  let idx = 0;
+  try { idx = MUS.yt.getPlaylistIndex(); } catch (e) { /* */ }
+  musDestroy();
+  try { await ytPlayer(); } catch (e) { return; }
+  musRestore({ idx: Math.max(0, idx), time: 0 });
+}
 function musState(e) {
   const p = MUS.yt;
+  if (!INTRO.on && e.data === 1) {
+    let vid = "";
+    try { vid = (p.getVideoData() || {}).video_id || ""; } catch (err) { /* */ }
+    if (vid && vid !== MUS.lastVid) {
+      MUS.lastVid = vid;
+      MUS.tracks++;
+      const m = S && S.music;
+      if (m && (m.list || m.videos) && m.playing && (MUS.tracks > MUS_REFRESH_TRACKS || Date.now() - MUS.born > MUS_REFRESH_MS)) {
+        musRefresh();
+        return;
+      }
+    }
+  }
   if (INTRO.on) { if (e.data === 0) showIntro(INTRO.i + 1); else if (e.data === 1) musVolume(false); return; }
   if (e.data === 1) {
     MUS.errRun = 0;
@@ -6128,7 +6230,7 @@ async function applyMusic() {
   if (MUS.seq === m.seq) { musVolume(true); return; }
   const first = MUS.seq === null;
   MUS.seq = m.seq;
-  if (!has) { if (MUS.yt && MUS.ready) try { MUS.yt.stopVideo(); } catch (e) { /* */ } MUS.rep = ""; return; }
+  if (!has) { musDestroy(); return; }                    // gestopt: speler helemaal weg (geheugen vrij)
   const op = first ? "load" : m.op;
   let p;
   try { p = await ytPlayer(); } catch (e) { MUS.err = "yt"; renderMusic(); return; }
@@ -6434,6 +6536,19 @@ function bindMusic() {
   document.addEventListener("click", (e) => { if (!e.target.closest("#confirm")) $("musicpanel").classList.add("hidden"); });
   addEventListener("resize", placeDock);
   if (/[?&]music=1/.test(location.search)) setTimeout(openMusic, 400);
+  // Vangnet tegen traag worden na een lange avond: is het scherm al uren open, speelt er niets en wordt er
+  // niet gespeeld of geklikt, dan laden we de pagina stilletjes opnieuw (alles staat op de server).
+  if (musicHere()) {
+    const born = Date.now();
+    let touched = Date.now();
+    for (const ev of ["pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = Date.now(); }, { passive: true, capture: true });
+    setInterval(() => {
+      const m = S && S.music;
+      const idle = Date.now() - touched > 10 * 60000;
+      const calm = S && (S.phase === "setup" || S.phase === "finished") && !(m && m.playing) && !INTRO.on;
+      if (Date.now() - born > 4 * 3600000 && idle && calm) location.reload();
+    }, 5 * 60000);
+  }
 }
 
 // ------------------------------------------------------- walk-ons (X01): eigen nummer + stats bij de start
@@ -6508,8 +6623,10 @@ function maybeIntro() {
   store.set("afgooien.introDone", S.game_id);
   const reg = H.players || [];
   const order = S.order && S.order.length ? S.order : S.players.map((p) => p.index);
-  INTRO.list = order.map((i) => S.players[i]).filter((p) => p && !p.bot)
-    .map((p) => ({ p, wo: (reg.find((r) => nkey(r.name) === nkey(p.name)) || {}).walkon || null }));
+  const people = S.teams                                  // teams: elk (menselijk) teamlid komt op in de kleur van zijn team
+    ? order.flatMap((i) => S.teams[i].members.filter((m) => !m.bot).map((m) => ({ name: m.name, color: S.players[i].color, bot: 0 })))
+    : order.map((i) => S.players[i]).filter((p) => p && !p.bot);
+  INTRO.list = people.map((p) => ({ p, wo: (reg.find((r) => nkey(r.name) === nkey(p.name)) || {}).walkon || null }));
   if (!INTRO.list.length) return;
   INTRO.prev = null;
   if (MUS.yt && MUS.ready) {
@@ -6564,7 +6681,7 @@ function musRestore(prev) {
   $("musicdock").classList.toggle("hidden", !has);
   const p = MUS.yt;
   if (!p || !MUS.ready) return;
-  if (!has) { try { p.stopVideo(); } catch (e) { /* */ } return; }
+  if (!has) { musDestroy(); return; }
   if (MUS.seq !== m.seq) { applyMusic(); return; }          // tijdens de intro iets anders gekozen
   try {
     const go = m.playing;
@@ -7074,9 +7191,26 @@ function toggleFull() {
 }
 function updateFullBtn() { if ($("d_full")) $("d_full").textContent = t(isFull() ? "set_full_exit" : "set_full"); }
 
+// ------------------------------------------------- teams
+const TEAM_KEYS = ["tm_0", "tm_1", "tm_2", "tm_3"];
+// "Team Blauw: gooi..." -> "Eloy (Team Blauw): gooi..."
+function teamText(txt, cur) {
+  if (!S || !S.team_cur || !cur) return txt;
+  const who = `${S.team_cur.name} (${cur.name})`;
+  return txt.includes(cur.name) ? txt.replace(cur.name, who) : t("tm_throws", { name: S.team_cur.name, team: cur.name }) + " · " + txt;
+}          // kleur = COLORS[i]: blauw, oranje, groen, paars
+function teamLine(i) {
+  const tm = S && S.teams ? S.teams[i] : null;
+  if (!tm) return "";
+  const active = S.phase !== "finished";
+  return `<div class="tmembers">${tm.members.map((m, k) =>
+    `<span class="${active && k === tm.cur ? (i === S.current ? "on now" : "on") : ""}">${m.bot ? "🤖 " : ""}${esc(m.name)}</span>`).join("")}</div>`;
+}
 // ------------------------------------------------- statusring en 100+-meter
 function botTurn() {
-  return !!(S && ["select", "play", "bulloff", "shootout"].includes(S.phase) && S.current !== null && S.players[S.current] && S.players[S.current].bot);
+  if (!S || !["select", "play", "bulloff", "shootout"].includes(S.phase) || S.current === null) return false;
+  if (S.teams) return !!(S.team_cur && S.team_cur.bot);
+  return !!(S.players[S.current] && S.players[S.current].bot);
 }
 // [kleur, tekst]: groen = gooien, geel = (nog) niet gooien, rood = probleem
 function boardStatus() {
@@ -7085,14 +7219,14 @@ function boardStatus() {
   const cur = S.players[S.current];
   if (src.enabled && !src.connected) return ["red", t("bs_noconn")];
   if (src.enabled && (src.board_offline || (src.board && /stop|error|fout|calibrat|kalibr/i.test(String(src.board))))) return ["red", t("bs_board", { b: boardName(src) })];
-  if (cur && cur.bot) return ["yellow", t("bs_bot", { name: cur.name })];
+  if (S.teams ? S.team_cur && S.team_cur.bot : cur && cur.bot) return ["yellow", t("bs_bot", { name: S.team_cur ? S.team_cur.name : cur.name })];
   if (S.phase === "shootout" && S.shootout && S.shootout.choice === null) return ["yellow", t("bs_so_choose", { name: cur ? cur.name : "" })];
   if (S.pending) return ["yellow", t("bs_choose")];
   if (isOther() ? S.waiting : ((S.phase === "select" && S.sel_step === "done") || (S.phase === "play" && S.darts.length >= S.settings.darts_per_turn))) {
     return ["yellow", t("bs_takeout")];
   }
   if (src.enabled && src.board && /takeout/i.test(String(src.board))) return ["yellow", t("bs_takeout")];
-  return ["green", cur ? t("bs_go", { name: cur.name }) : t("bs_go2")];
+  return ["green", cur ? t("bs_go", { name: S.team_cur ? S.team_cur.name : cur.name }) : t("bs_go2")];
 }
 // Status van de Autodarts-detectie zoals Autodarts hem geeft, plus "niet verbonden" in de eigen taal.
 // Autodarts-bediening (klik op de statuspil): aan/uit, reset, kalibreren, herstarten
@@ -7154,6 +7288,9 @@ async function loadHistory(force) {
   try {
     if (!force && S && S.history_version === H.version) return;
     H = LOCAL ? await LOCAL.history() : await (await fetch("/api/history", { cache: "no-store" })).json();
+    // teampotjes tellen niet mee in de persoonlijke statistieken
+    H.teamGames = (H.games || []).filter((g) => g.teams);
+    H.games = (H.games || []).filter((g) => !g.teams);
     if (!$("stats").classList.contains("hidden")) renderStats();
     updateTodayLine();
     if (S && S.phase === "setup" && view === "home") updateHome();
@@ -8008,7 +8145,10 @@ function x01Chips(st) {
   if (st.walkon === "on") c.push(t("chip_wo"));
   return c;
 }
+let afgNumbers = "throw";
 function renderLobbyMode() {
+  $("afg_target_v").textContent = $("target").value;
+  document.querySelectorAll("#afgcard [data-afgseg] button").forEach((b) => b.classList.toggle("on", b.dataset.v === afgNumbers));
   updateOrderHint();
   $("afgcard").classList.toggle("hidden", lobbyMode !== "afgooien");
   $("x01card").classList.toggle("hidden", lobbyMode !== "x01");
@@ -8045,6 +8185,7 @@ function lobbyStep(key, d) {
     x01Set.start = X01_SCORES[Math.max(0, Math.min(X01_SCORES.length - 1, (i < 0 ? 5 : i) + d))];
   } else if (key === "legs") x01Set.legs = Math.max(1, Math.min(11, x01Set.legs + d));
   else if (key === "sets") x01Set.sets = Math.max(1, Math.min(7, x01Set.sets + d));
+  else if (key === "afgtarget") $("target").value = Math.max(1, Math.min(20, (+$("target").value || 5) + d));
   else if (key === "rounds") cuSet.rounds = Math.max(1, Math.min(30, cuSet.rounds + d));
   else if (key === "block") { cuSet.block = Math.max(1, Math.min(30, cuSet.block + d)); cuSet.elim = cuSet.block; }
   renderLobbyMode();
@@ -8060,11 +8201,31 @@ const botName = (lvl, taken) => {
 function rowNames(except) {
   return new Set([...$("names").children].filter((li) => li !== except).map((li) => li.querySelector("input").value.trim().toLowerCase()));
 }
-function addName(value = "", bot = 0) {
+function paintTeams() {
+  $("teamrow").classList.toggle("hidden", !!LOCAL);            // testversie: geen teams
+  const on = $("teammode").checked && !LOCAL;
+  $("names").classList.toggle("teamson", on);
+  $("teamhint").classList.toggle("hidden", !on);
+  $("randrow").classList.toggle("dim", on);
+  // gebruikte teams aaneengesloten houden: het eerste gebruikte team is altijd blauw, enz.
+  const lis = [...$("names").children];
+  const used = [0, 1, 2, 3].filter((k) => lis.some((li) => +li.dataset.team === k));
+  lis.forEach((li) => {
+    const k = +li.dataset.team, pos = used.indexOf(k);
+    const b = li.querySelector(".tbtn");
+    b.style.setProperty("--tc", COLORS[pos % COLORS.length]);
+    b.textContent = t(TEAM_KEYS[pos]).replace(/^Team /, "");
+    b.title = t("tm_pick");
+  });
+  const sizes = used.map((k) => lis.filter((li) => +li.dataset.team === k).length);
+  $("teamhint").textContent = used.length < 2 ? t("tm_need2") : used.map((k, i) => `${t(TEAM_KEYS[i])} (${sizes[i]})`).join(" vs ");
+}
+function addName(value = "", bot = 0, team = null) {
   const ol = $("names");
   const li = document.createElement("li");
   const idx = ol.children.length;
   li.innerHTML = `<span class="dot" style="background:${COLORS[idx % COLORS.length]}"></span>
+    <button type="button" class="tbtn"></button>
     <input maxlength="24"><select class="ptype">${ptypeOptions()}</select>
     <button class="ghost">✕</button>`;
   relabelRow(li, idx);
@@ -8079,12 +8240,15 @@ function addName(value = "", bot = 0) {
     if (lvl && (!v || BOT_RE.test(v))) inp.value = botName(lvl, rowNames(li));
     if (!lvl && BOT_RE.test(v)) inp.value = "";
   };
-  li.querySelector("button").onclick = () => { li.remove(); recolor(); if (S) renderLobbyInfo(); renderChips(); };
+  li.dataset.team = String(team != null ? team : idx % 2);
+  li.querySelector(".tbtn").onclick = () => { li.dataset.team = String((+li.dataset.team + 1) % 4); paintTeams(); };
+  li.querySelector("button.ghost").onclick = () => { li.remove(); recolor(); paintTeams(); if (S) renderLobbyInfo(); renderChips(); };
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); if (li === ol.lastElementChild) { addName(); ol.lastElementChild.querySelector("input").focus(); } }
   });
   ol.appendChild(li);
   if (S) renderLobbyInfo();
+  paintTeams();
   return li;
 }
 function addBot() {
@@ -8124,10 +8288,13 @@ function fillSetup() {
   if (!Array.isArray(players)) players = store.get("afgooien.names", ["", ""]).map((n) => ({ name: n, bot: 0 }));
   if (players.length < 2) players = [{ name: "", bot: 0 }, { name: "", bot: 0 }];
   $("names").innerHTML = "";
-  players.forEach((p) => addName(p.name || "", p.bot || 0));
+  players.forEach((p) => addName(p.name || "", p.bot || 0, p.team));
+  $("teammode").checked = !!store.get("afgooien.teammode", false);
+  paintTeams();
   const st = store.get("afgooien.settings", null);
   if (st) {
     $("target").value = st.target; $("dpt").value = st.darts_per_turn; $("elim").value = st.elimination;
+    afgNumbers = st.numbers === "random" ? "random" : "throw";
     $("r_miss").checked = st.miss_penalty !== false; $("r_bull").checked = st.bull_bonus !== false; $("r_ton").checked = st.ton_bonus !== false;
   }
 }
@@ -8149,15 +8316,24 @@ function updateOrderHint() {
 }
 function startGame() {
   $("setuperr").textContent = "";
-  const rows = [...$("names").children].map((li) => ({ name: li.querySelector("input").value.trim(), bot: +li.querySelector("select").value }))
-    .filter((r) => r.name);
+  const teamOn = $("teammode").checked && !LOCAL;
+  const rows = [...$("names").children].map((li) => ({ name: li.querySelector("input").value.trim(), bot: +li.querySelector("select").value,
+    team: +(li.dataset.team || 0) })).filter((r) => r.name);
   const settings = {
     target: +$("target").value || 5, darts_per_turn: +$("dpt").value || 3, elimination: $("elim").value,
     miss_penalty: $("r_miss").checked, bull_bonus: $("r_bull").checked, ton_bonus: $("r_ton").checked,
+    numbers: afgNumbers,
   };
   store.set("afgooien.players", rows);
   if (lobbyMode === "afgooien") store.set("afgooien.settings", settings);
   const st = lobbyMode === "x01" ? { ...x01Set } : lobbyMode === "countup" ? { ...cuSet } : lobbyMode === "free" ? {} : PARTY.includes(lobbyMode) ? { ...partySet[lobbyMode] } : settings;
+  if (teamOn) {
+    // teams in volgorde A, B, C, D (lege overslaan); naam volgt de kleur die het team in het spel krijgt
+    const used = [0, 1, 2, 3].filter((k) => rows.some((r) => r.team === k));
+    const teams = used.map((k, i) => ({ name: t(TEAM_KEYS[i]), members: rows.filter((r) => r.team === k).map((r) => ({ name: r.name, bot: r.bot })) }));
+    send({ type: "new_game", mode: lobbyMode, teams, settings: st });
+    return;
+  }
   const order = randomOrderUsed(lobbyMode, st) ? shuffled(rows) : rows;
   send({ type: "new_game", mode: lobbyMode, players: order.map((r) => r.name), bots: order.map((r) => r.bot), settings: st });
 }
@@ -8165,6 +8341,7 @@ function startGame() {
 // ------------------------------------------------------------------ events
 function bind() {
   $("addname").onclick = () => addName();
+  $("teammode").onchange = (e) => { store.set("afgooien.teammode", e.target.checked); paintTeams(); };
   $("randorder").onchange = (e) => { store.set("afgooien.randomOrder", e.target.checked); updateOrderHint(); };
   applyI18n();
   applyScale();
@@ -8214,6 +8391,7 @@ function bind() {
   $("again").onclick = () => {
     const st = { ...S.settings };
     delete st.seed;                       // nieuwe willekeurige doubles / finishes / nummers
+    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members })), settings: st }); return; }
     const ps = randomOrderUsed(S.mode || "afgooien", st) ? shuffled(S.players) : S.players;
     send({ type: "new_game", mode: S.mode || "afgooien", players: ps.map((p) => p.name), bots: ps.map((p) => p.bot || 0), settings: st });
   };
@@ -8297,6 +8475,7 @@ function bind() {
     const st = e.target.closest("[data-step]");
     if (st) { lobbyStep(st.dataset.step, +st.dataset.d); return; }
     const sg = e.target.closest(".seg button");
+    if (sg && sg.parentElement.dataset.afgseg) { afgNumbers = sg.dataset.v; renderLobbyMode(); return; }
     if (sg && sg.parentElement.dataset.cuseg) { cuSet.elim = +sg.dataset.v ? cuSet.block : 0; renderLobbyMode(); return; }
     if (sg) { x01Set[sg.parentElement.dataset.seg] = sg.dataset.v; renderLobbyMode(); }
   });

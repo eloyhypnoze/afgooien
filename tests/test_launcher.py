@@ -54,3 +54,21 @@ class LauncherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CacheTests(unittest.TestCase):
+    def test_clear_cache_keeps_cookies(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            prof = Path(d)
+            for sub in ("Default/Cache/Cache_Data", "Default/Code Cache/js", "GrShaderCache", "Default/Local Storage"):
+                (prof / sub).mkdir(parents=True)
+                (prof / sub / "f").write_text("x")
+            (prof / "Default" / "Cookies").write_text("c")
+            launcher.clear_cache(prof)
+            self.assertFalse((prof / "Default" / "Cache").exists())
+            self.assertFalse((prof / "Default" / "Code Cache").exists())
+            self.assertFalse((prof / "GrShaderCache").exists())
+            self.assertTrue((prof / "Default" / "Cookies").exists())
+            self.assertTrue((prof / "Default" / "Local Storage" / "f").exists())
+        self.assertIn("--disk-cache-size=67108864", launcher.pi_flags("aarch64", {}))

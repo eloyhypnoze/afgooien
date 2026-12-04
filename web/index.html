@@ -359,6 +359,8 @@
           <button id="addname" class="bigbtn" data-i18n="add_player"></button>
           <button id="addbot" class="bigbtn" data-i18n="add_bot"></button>
         </div>
+        <label class="switch" id="teamrow"><input id="teammode" type="checkbox"><span class="sl"></span><span data-i18n="lobby_teams"></span></label>
+        <p class="sub small hidden teamhint" id="teamhint"></p>
         <p class="sub small" id="lobbyorder" data-i18n="lobby_order"></p>
         <label class="switch" id="randrow"><input id="randorder" type="checkbox" checked><span class="sl"></span><span data-i18n="lobby_random"></span></label>
       </div>
@@ -416,6 +418,12 @@
         <div class="card rulescard" id="afgcard">
           <div class="cardhead"><h2>Afgooien</h2><span class="tag tag-party" data-i18n="tag_party"></span></div>
           <p class="sub" data-i18n="rules_sub"></p>
+          <div class="xset afgset">
+            <div class="xrow"><span class="xl" data-i18n="s_target_lbl"></span>
+              <div class="stepper big"><button data-step="afgtarget" data-d="-1">−</button><span class="val" id="afg_target_v"></span><button data-step="afgtarget" data-d="1">+</button></div></div>
+            <div class="xrow"><span class="xl" data-i18n="s_numbers"></span>
+              <div class="seg" data-afgseg="numbers"><button data-v="throw" data-i18n="n_throw"></button><button data-v="random" data-i18n="n_random"></button></div></div>
+          </div>
           <div class="extrarules">
             <div class="ertitle" data-i18n="rules_extra"></div>
             <label class="switch"><input id="r_ton" type="checkbox" checked><span class="sl"></span><span data-i18n="r_ton"></span></label>
@@ -424,7 +432,7 @@
           </div>
           <details class="settings">
             <summary data-i18n="more_settings"></summary>
-            <label><span data-i18n="s_target"></span> <input id="target" type="number" min="1" max="15" value="5"></label>
+            <input id="target" type="hidden" value="5">
             <label><span data-i18n="s_dpt"></span> <input id="dpt" type="number" min="1" max="6" value="3"></label>
             <label><span data-i18n="s_elim"></span>
               <select id="elim">

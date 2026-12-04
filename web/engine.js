@@ -125,14 +125,29 @@
     }
   }
 
+  // Mulberry32: zelfde reeks als seeded_rng in engine.py (voor het loten van nummers)
+  function seededRng(seed) {
+    let a = seed | 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
   function settingsFromDict(d) {
     d = d || {};
-    const s = { target: 5, darts_per_turn: 3, elimination: "any", miss_penalty: true, bull_bonus: true, ton_bonus: true };
+    const s = { target: 5, darts_per_turn: 3, elimination: "any", miss_penalty: true, bull_bonus: true, ton_bonus: true,
+      numbers: "throw", seed: 0 };
     s.target = toInt(getd(d, "target", s.target), "err_settings");
     s.darts_per_turn = toInt(getd(d, "darts_per_turn", s.darts_per_turn), "err_settings");
     s.elimination = String(getd(d, "elimination", s.elimination));
     for (const k of ["miss_penalty", "bull_bonus", "ton_bonus"]) s[k] = !!getd(d, k, s[k]);
-    if (!(s.target >= 1 && s.target <= 15)) throw new GameError("err_target");
+    s.numbers = String(getd(d, "numbers", s.numbers));
+    s.seed = Number(BigInt.asUintN(32, BigInt(toInt(getd(d, "seed", s.seed), "err_settings"))));
+    if (!["throw", "random"].includes(s.numbers)) throw new GameError("err_settings");
+    if (!(s.target >= 1 && s.target <= 20)) throw new GameError("err_target");
     if (!(s.darts_per_turn >= 1 && s.darts_per_turn <= 6)) throw new GameError("err_dpt");
     if (!ELIMINATION_RULES.includes(s.elimination)) throw new GameError("err_elim");
     return s;
@@ -296,6 +311,17 @@
         this.sel_queue = this.players.map((_, i) => i);
         this.sel_step = "number";
         this._say("start", "l_new", null, { names: data.names.slice() });
+        if (this.settings.numbers === "random") {
+          const rng = seededRng(this.settings.seed);
+          const free = Array.from({ length: 20 }, (_, i) => i + 1);
+          for (const p of this.players) {
+            p.number = free.splice(Math.floor(rng() * free.length), 1)[0];
+            this._say("good", "l_rand_number", null, { name: p.name, number: p.number });
+          }
+          this.sel_step = "bull";
+          this._say("turn", "l_rand_bull", "s_rand_bull", { name: this.players[0].name });
+          return true;
+        }
         this._say("turn", "l_wrong_arm", "s_wrong_arm", { name: this.players[0].name });
         return true;
       }
@@ -342,8 +368,10 @@
       this.sel_dart_events = [];
       if (this.sel_queue.length) {
         const nxt = this.players[this.sel_queue[0]];
-        this.sel_step = this.tiebreak ? "bull" : "number";
+        const rand = this.settings.numbers === "random";
+        this.sel_step = this.tiebreak || rand ? "bull" : "number";
         if (this.tiebreak) this._say("turn", "l_tie_retry", "s_tie_retry", { name: nxt.name });
+        else if (rand) this._say("turn", "l_rand_bull", "s_rand_bull", { name: nxt.name });
         else this._say("turn", "l_wrong_arm", "s_wrong_arm", { name: nxt.name });
         return true;
       }

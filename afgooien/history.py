@@ -64,6 +64,12 @@ class History:
                 if isinstance(p, dict) and not p.get("bot") and str(p.get("name", "")).strip().lower() == ok:
                     p["name"] = new
                     hit = True
+            for tm in g.get("teams") or []:
+                bots = tm.get("bots") or []
+                for j, n in enumerate(tm.get("members") or []):
+                    if str(n).strip().lower() == ok and not (bots[j] if j < len(bots) else 0):
+                        tm["members"][j] = new
+                        hit = True
             if hit:
                 w = str(g.get("winner") or "")
                 if w:
