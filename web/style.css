@@ -874,6 +874,15 @@ button.pill:hover { border-color: var(--accent); }
   background: color-mix(in srgb, var(--tc, #4f9cff) 22%, transparent); border: 1.5px solid var(--tc, #4f9cff); color: #fff; font-weight: 800; font-size: .82rem; }
 .names.teamson .dot { display: none; }
 .teamhint { margin: .2rem 0 0; font-weight: 700; }
+.teamtargets { margin: .35rem 0 0; }
+.teamtargets > p { margin: 0 0 .35rem; }
+.ttlist { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.ttlist > .sub { flex-basis: 100%; }
+.ttrow { display: flex; align-items: center; gap: .45rem; padding: .2rem .25rem .2rem .6rem; border-radius: 10px;
+  background: var(--panel2); border-left: 4px solid var(--tc); }
+.ttrow .ttname { font-weight: 700; }
+.ttrow .stepper button { width: 2rem; height: 2rem; }
+.ttrow .stepper .val { min-width: 1.8rem; text-align: center; font-weight: 800; }
 #randrow.dim { opacity: .45; pointer-events: none; }
 .tmembers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 .tmembers span { font-size: .78rem; padding: .12rem .5rem; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); }

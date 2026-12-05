@@ -54,6 +54,14 @@ def random_cmd(rng: random.Random, g: Game) -> dict:
         cmd = {"type": "new_game", "players": names, "settings": settings}
         if rng.random() < 0.4:
             cmd["bots"] = [rng.choice([0, 0, 1, 3, 6]) for _ in names]
+        if rng.random() < 0.35:                                     # teams: meer beurten per ronde
+            cmd["turns"] = [rng.choice([1, 2, 2, 3, 4]) for _ in names]
+            if rng.random() < 0.03:
+                cmd["turns"][0] = 5                                 # ongeldig
+        if rng.random() < 0.3:                                      # teams: eigen puntendoel
+            cmd["targets"] = [rng.choice([0, 3, 5, 10, 20]) for _ in names]
+            if rng.random() < 0.03:
+                cmd["targets"][0] = 21                              # ongeldig
         return cmd
     if st["pending"] and rng.random() < 0.8:
         pd = st["pending"]
@@ -117,6 +125,8 @@ def random_cmd_other(rng: random.Random, g, mode: str) -> dict:
         cmd = {"type": "new_game", "players": names, "settings": settings}
         if rng.random() < 0.4:
             cmd["bots"] = [rng.choice([0, 0, 1, 3, 6]) for _ in names]
+        if names and rng.random() < 0.35:                          # teams: meer beurten per ronde
+            cmd["turns"] = [rng.choice([1, 2, 3]) for _ in names]
         return cmd
     r = rng.random()
     if st["phase"] == "shootout" and st["shootout"]["choice"] is None and rng.random() < 0.6:
@@ -193,6 +203,8 @@ def random_cmd_party(rng: random.Random, g, mode: str) -> dict:
         cmd = {"type": "new_game", "players": names, "settings": party_settings(rng, mode)}
         if rng.random() < 0.4:
             cmd["bots"] = [rng.choice([0, 0, 2, 5]) for _ in names]
+        if names and rng.random() < 0.35:                          # teams: meer beurten per ronde
+            cmd["turns"] = [rng.choice([1, 2, 3]) for _ in names]
         return cmd
     r = rng.random()
     if r < 0.72:
@@ -212,7 +224,10 @@ def run_py(g: Game, cmd: dict):
     t = cmd["type"]
     try:
         if t == "new_game":
-            g.new_game(cmd["players"], cmd["settings"], cmd.get("bots"))
+            if cmd.get("targets") is not None:
+                g.new_game(cmd["players"], cmd["settings"], cmd.get("bots"), cmd.get("turns"), cmd["targets"])
+            else:
+                g.new_game(cmd["players"], cmd["settings"], cmd.get("bots"), cmd.get("turns"))
         elif t == "dart":
             g.throw({k: v for k, v in cmd.items() if k != "type"})
         elif t == "takeout":

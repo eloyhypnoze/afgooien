@@ -167,11 +167,16 @@ class BaseGame:
         pass
 
     # ------------------------------------------------------------ public API
-    def new_game(self, names: list, settings: dict | None = None, bots: list | None = None) -> None:
+    def new_game(self, names: list, settings: dict | None = None, bots: list | None = None,
+                 turns: list | None = None) -> None:
+        from .engine import clean_turns
         clean, levels = _clean_names(names, bots, self.MIN_PLAYERS)
         data = {"names": clean, "settings": self.clean_settings(settings)}
         if any(levels):
             data["bots"] = levels
+        t = clean_turns(turns, len(clean))
+        if t:
+            data["turns"] = t
         self.events = [("start", data)]
         self._rebuild(live=True)
         self.version += 1
@@ -280,6 +285,16 @@ class BaseGame:
         self._replaying = False
         self.events = events
 
+    def _extra_turn(self, i: int) -> bool:
+        """Teams: heeft deelnemer i deze ronde nog een beurt (volgend teamlid)? Zo ja, blijft hij aan de beurt."""
+        self.turn_serial = getattr(self, "turn_serial", 0) + 1
+        t = getattr(self, "turns", None)
+        if t and i is not None and i < len(t) and getattr(self, "turn_rep", 0) + 1 < t[i]:
+            self.turn_rep += 1
+            return True
+        self.turn_rep = 0
+        return False
+
     def _say(self, kind: str, key: str, speak: str | None = None, **p) -> None:
         self.log.append({"k": key, "p": p, "kind": kind})
         if len(self.log) > 300:
@@ -307,6 +322,9 @@ class BaseGame:
         kind, data = ev
         if kind == "start":
             self.settings = self.clean_settings(data["settings"])
+            self.turns = data.get("turns")
+            self.turn_rep = 0
+            self.turn_serial = 0
             bots = data.get("bots") or []
             self.players = [self._new_player(n, i, int(bots[i]) if i < len(bots) else 0)
                             for i, n in enumerate(data["names"])]
@@ -449,6 +467,7 @@ class X01Game(BaseGame):
             p["darts_leg"] = 0
         self.turn_pos = self._leg_order_start()
         self.turn_no = 1
+        self.turn_rep = 0
         self.leg_done = None
         self._begin_turn(first=True)
 
@@ -617,6 +636,9 @@ class X01Game(BaseGame):
             p["darts"] += missing
             p["darts_leg"] += missing
             self._turn_points_partial(p, missing)
+        if self._extra_turn(self.order[self.turn_pos]):
+            self._begin_turn()
+            return
         n = len(self.order)
         self.turn_pos = (self.turn_pos + 1) % n
         if self.turn_pos == self._leg_order_start():
@@ -956,6 +978,9 @@ class CountUpGame(BaseGame):
             p["rounds"] = p["rounds"] + [self.turn_score]
             p["best_round"] = max(p["best_round"], self.turn_score)
             self._turn_stats(p, self.turn_score)
+            if self._extra_turn(self.order[self.turn_pos]):
+                self._begin_turn()
+                return True
             n = len(self.order)
             self.turn_pos += 1
             if self.turn_pos >= n:

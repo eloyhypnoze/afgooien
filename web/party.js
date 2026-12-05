@@ -142,6 +142,10 @@
     _advance() {
       const n = this.order.length;
       let pos = this.turn_pos;
+      if (this._active(this.order[pos]) && this._extraTurn(this.order[pos])) {
+        this._beginTurn();                       // team: het volgende lid gooit meteen
+        return;
+      }
       for (;;) {
         pos += 1;
         if (pos >= n) {

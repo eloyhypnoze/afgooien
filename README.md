@@ -201,7 +201,10 @@ per spel een eigen ranglijst, prijzen en potjeslijst (kies het spel rechtsboven)
 
 Zet in de lobby **Teams** aan en klik bij elke speler op het teamknopje (Blauw, Oranje, Groen, Paars) om
 de teams te maken, bijvoorbeeld 2 tegen 2, of 2 spelers tegen 2 bots. Elk team speelt als één deelnemer
-met een gezamenlijke score; de leden gooien om de beurt (bij 2 tegen 2: A1, B1, A2, B2, A1, …). Op het
+met een gezamenlijke score. Elk teamlid gooit een eigen beurt en teamgenoten gooien direct na elkaar:
+bij 2 spelers tegen 1 bot is de volgorde Eloy, Sanne, bot, Eloy, Sanne, bot, … (een team met meer leden
+gooit per ronde dus ook meer beurten). Bij Afgooien stel je per team in hoeveel punten het moet halen,
+bijvoorbeeld 10 voor het team met de echte spelers en 5 voor de bot. Op het
 scherm en de telefoon zie je wie er voor zijn team gooit. Bots in een team gooien vanzelf als zij aan de
 beurt zijn. Max. 4 teams van 4. Teampotjes staan in de geschiedenis, maar tellen niet mee in de
 persoonlijke statistieken.
@@ -376,6 +379,8 @@ Na een update: nieuwe versie uitpakken (over de oude heen) en `sudo systemctl re
 
 Het versienummer staat linksonder in beeld (en in `afgooien/__init__.py`).
 
+- **1.45**: teams: elk teamlid gooit een eigen beurt, teamgenoten direct na elkaar (bijv. Eloy, Sanne, bot);
+  Afgooien: per team instelbaar hoeveel punten het moet halen (bijv. spelers 10, bot 5)
 - **1.44**: teams in alle spellen (bijv. 2 tegen 2, of 2 spelers tegen 2 bots); Afgooien: punten om te halen
   (1-20) direct in de lobby en nummers loten in plaats van gooien; muziek: de YouTube-speler wordt na een
   tijdje vers opgebouwd en helemaal opgeruimd als de muziek stopt, de browsercache wordt bij het opstarten

@@ -273,7 +273,7 @@ function render(state) {
         return `${esc(q.name)} #${q.number} (${q.points} ${t("pt")})`;
       }).join(" · ");
     }
-    $("phaseinfo").innerHTML = esc(t("ph_play", { t: tgt })) +
+    $("phaseinfo").innerHTML = esc(t("ph_play", { t: (cp && cp.target) || tgt })) +
       (tg ? `<span class="tg">${t("ph_targets", { list: tg })}</span>` : "");
   } else $("phaseinfo").textContent = "";
 
@@ -289,14 +289,14 @@ function render(state) {
       else meta = t("pm_nonum");
     } else if (p.out) meta = t("pm_out", { by: esc(p.out_by), place: p.place });
     else if (p.killer) meta = t("pm_killer");
-    else meta = t("pm_pts", { p: p.points, t: tgt });
+    else meta = t("pm_pts", { p: p.points, t: p.target || tgt });
     if (p.bot) meta += ` <span class="botbadge">${t("bot_badge", { l: p.bot })}</span>`;
     const badge = p.out ? `<span class="badge o">${t("badge_out")}</span>` : p.killer ? `<span class="badge k">${t("badge_killer")}</span>` : "";
     const cls = ["player", i === S.current && S.phase !== "finished" ? "current" : "", p.killer ? "killer" : "", p.out ? "out" : "", cardFx(i)].join(" ");
     return `<div class="${cls}" data-i="${i}" style="--pc:${c}">
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="num" style="background:${p.number ? c : "var(--panel2)"};color:${p.number ? "#0b0d10" : "var(--muted)"}">${p.number || "?"}</div>
-      <div class="pips">${pipHtml(p, tgt)}</div>
+      <div class="pips">${pipHtml(p, p.target || tgt)}</div>
       <div class="meta">${meta}${teamLine(i)}</div></div>`;
   }).join("");
   }
@@ -2709,6 +2709,8 @@ function genClick(e) {
 const X01_SCORES = [101, 170, 201, 301, 401, 501, 601, 701, 801, 901, 1001];
 const X01_DEF = { start: 501, match: "legs", legs: 1, sets: 1, in_mode: "straight", out_mode: "double", bulloff: "off", shootout: "off", walkon: "off" };
 const X01_AVG = { 1: 25, 2: 35, 3: 45, 4: 55, 5: 65, 6: 80 };
+// puntendoel per teamplek (0..3); niet ingesteld = het gewone aantal punten
+let teamTargets = store.get("afgooien.teamTargets", {}) || {};
 let lobbyMode = store.get("afgooien.mode", "afgooien");
 if (!["afgooien", "x01", "countup", "free", "atc", "shanghai", "bobs27", "halveit", "cricket", "bulls", "doubles", "checkout", "killer", "golf", "gotcha"].includes(lobbyMode)) lobbyMode = "afgooien";
 const x01Set = Object.assign({}, X01_DEF, store.get("afgooien.x01", {}));
@@ -2738,6 +2740,7 @@ function x01Chips(st) {
 let afgNumbers = "throw";
 function renderLobbyMode() {
   $("afg_target_v").textContent = $("target").value;
+  paintTeams();
   document.querySelectorAll("#afgcard [data-afgseg] button").forEach((b) => b.classList.toggle("on", b.dataset.v === afgNumbers));
   updateOrderHint();
   $("afgcard").classList.toggle("hidden", lobbyMode !== "afgooien");
@@ -2809,7 +2812,26 @@ function paintTeams() {
   });
   const sizes = used.map((k) => lis.filter((li) => +li.dataset.team === k).length);
   $("teamhint").textContent = used.length < 2 ? t("tm_need2") : used.map((k, i) => `${t(TEAM_KEYS[i])} (${sizes[i]})`).join(" vs ");
+  // volgorde uitleggen + bij Afgooien per team instelbaar hoeveel punten ze moeten halen
+  const box = $("teamtargets");
+  const show = on && used.length >= 2;
+  box.classList.toggle("hidden", !show);
+  if (!show) return;
+  let h = `<p class="sub small">${esc(t("tm_order"))}</p>`;
+  if (lobbyMode === "afgooien") {
+    h += `<div class="ttlist"><span class="sub small">${esc(t("tm_target"))}</span>` + used.map((k, i) => `<div class="ttrow" style="--tc:${COLORS[i % COLORS.length]}">
+      <span class="ttname">${esc(t(TEAM_KEYS[i]))}</span>
+      <div class="stepper"><button type="button" data-tt="${k}" data-d="-1">−</button><span class="val">${teamTarget(k)}</span><button type="button" data-tt="${k}" data-d="1">+</button></div></div>`).join("") + "</div>";
+  }
+  box.innerHTML = h;
+  box.querySelectorAll("[data-tt]").forEach((b) => b.onclick = () => {
+    const k = +b.dataset.tt;
+    teamTargets[k] = Math.max(1, Math.min(20, teamTarget(k) + +b.dataset.d));
+    store.set("afgooien.teamTargets", teamTargets);
+    paintTeams();
+  });
 }
+function teamTarget(k) { return +teamTargets[k] || +$("target").value || 5; }
 function addName(value = "", bot = 0, team = null) {
   const ol = $("names");
   const li = document.createElement("li");
@@ -2920,7 +2942,8 @@ function startGame() {
   if (teamOn) {
     // teams in volgorde A, B, C, D (lege overslaan); naam volgt de kleur die het team in het spel krijgt
     const used = [0, 1, 2, 3].filter((k) => rows.some((r) => r.team === k));
-    const teams = used.map((k, i) => ({ name: t(TEAM_KEYS[i]), members: rows.filter((r) => r.team === k).map((r) => ({ name: r.name, bot: r.bot })) }));
+    const teams = used.map((k, i) => ({ name: t(TEAM_KEYS[i]), members: rows.filter((r) => r.team === k).map((r) => ({ name: r.name, bot: r.bot })),
+      ...(lobbyMode === "afgooien" ? { target: teamTarget(k) } : {}) }));
     send({ type: "new_game", mode: lobbyMode, teams, settings: st });
     return;
   }
@@ -2981,7 +3004,7 @@ function bind() {
   $("again").onclick = () => {
     const st = { ...S.settings };
     delete st.seed;                       // nieuwe willekeurige doubles / finishes / nummers
-    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members })), settings: st }); return; }
+    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members, target: tm.target || 0 })), settings: st }); return; }
     const ps = randomOrderUsed(S.mode || "afgooien", st) ? shuffled(S.players) : S.players;
     send({ type: "new_game", mode: S.mode || "afgooien", players: ps.map((p) => p.name), bots: ps.map((p) => p.bot || 0), settings: st });
   };

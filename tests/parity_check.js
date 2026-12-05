@@ -32,7 +32,7 @@ for (const [gi, run] of data.entries()) {
     const c = step.cmd;
     let err = null;
     try {
-      if (c.type === "new_game") g.newGame(c.players, c.settings, c.bots);
+      if (c.type === "new_game") g.newGame(c.players, c.settings, c.bots, c.turns, c.targets);
       else if (c.type === "dart") { const d = { ...c }; delete d.type; g.throw_(d); }
       else if (c.type === "takeout") g.takeout();
       else if (c.type === "next") g.nextPlayer();

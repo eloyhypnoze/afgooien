@@ -142,7 +142,8 @@ class App:
             s["game_id"] = self.game_id
             s["teams"], s["team_cur"] = None, None
             if self.teams:
-                s["teams"] = [{"name": tm["name"], "members": tm["members"], "cur": self._team_member(i)}
+                s["teams"] = [{"name": tm["name"], "members": tm["members"], "cur": self._team_member(i),
+                               "target": tm.get("target", 0)}
                               for i, tm in enumerate(self.teams)]
                 s["team_cur"] = self._cur_member()
             if self.extra_notice and not s["notice"]:
@@ -208,6 +209,11 @@ class App:
     def _team_member(self, i: int) -> int:
         if not self.teams or i >= len(self.teams):
             return 0
+        size = len(self.teams[i]["members"])
+        if getattr(self.game, "turns", None):
+            # elk teamlid heeft een eigen beurt, achter elkaar: lid = herhaling binnen de ronde
+            rep = getattr(self.game, "turn_rep", 0) if i == self.game.current else 0
+            return rep % size
         k = sum(1 for e in self.team_turns if e[1] == i)
         return (k - 1) % len(self.teams[i]["members"]) if k else 0
 
@@ -244,11 +250,17 @@ class App:
                 members.append({"name": n, "bot": lvl})
             if not members:
                 continue
+            try:
+                target = int(tm.get("target") or 0)
+            except (TypeError, ValueError):
+                raise GameError("err_target")
+            if not 0 <= target <= 20:
+                raise GameError("err_target")
             name = str(tm.get("name") or "").strip()[:24] or f"Team {i + 1}"
             if name.lower() in tnames:
                 raise GameError("err_unique")
             tnames.add(name.lower())
-            teams.append({"name": name, "members": members})
+            teams.append({"name": name, "members": members, "target": target})
         if len(teams) < 2:
             raise GameError("err_teams")
         return teams
@@ -340,7 +352,12 @@ class App:
                 settings = {**settings, "seed": random.randint(1, 2**32 - 1)}       # loten: vast zaadje
             teams = self._clean_teams(cmd.get("teams")) if cmd.get("teams") else None
             if teams:
-                ng.new_game([tm["name"] for tm in teams], settings, [0] * len(teams))
+                names = [tm["name"] for tm in teams]
+                turns = [len(tm["members"]) for tm in teams]     # elk lid een eigen beurt, achter elkaar
+                if getattr(ng, "MODE", "afgooien") == "afgooien":
+                    ng.new_game(names, settings, [0] * len(teams), turns, [tm["target"] for tm in teams])
+                else:
+                    ng.new_game(names, settings, [0] * len(teams), turns)
             else:
                 ng.new_game(cmd.get("players") or [], settings, cmd.get("bots"))
             self.game = g = ng

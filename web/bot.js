@@ -74,7 +74,7 @@
     return [...alloc.entries()];
   }
   function chooseTarget(st, me, level) {
-    if (me.points < st.settings.target) return me.number;
+    if (me.points < (me.target || st.settings.target)) return me.number;
     const opp = st.players.filter((q) => q.index !== me.index && !q.out);
     if (level <= 2 && R() < 0.5) return pick(opp).number;
     const low = Math.min(...opp.map((q) => q.points));

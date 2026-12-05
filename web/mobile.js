@@ -515,7 +515,7 @@ function renderPlayers() {
     const p = S.players[i], c = COLORS[p.color % COLORS.length];
     let big = "", meta = "";
     if (isAfg()) {
-      big = `${p.points}<small>/${S.settings.target}</small>`;
+      big = `${p.points}<small>/${p.target || S.settings.target}</small>`;
       meta = p.out ? t("badge_out") : p.killer ? t("badge_killer") : p.number ? "#" + p.number : t("pm_nonum");
     } else if (S.mode === "x01") {
       big = S.phase === "bulloff" ? "–" : p.score;
@@ -575,7 +575,7 @@ function bind() {
   $("magain").onclick = () => {
     const st = { ...S.settings };
     delete st.seed;
-    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members })), settings: st }); return; }
+    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members, target: tm.target || 0 })), settings: st }); return; }
     send({ type: "new_game", mode: S.mode || "afgooien", players: S.players.map((p) => p.name), bots: S.players.map((p) => p.bot || 0), settings: st });
   };
   $("malloclist").addEventListener("click", (e) => {

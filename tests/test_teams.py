@@ -34,8 +34,9 @@ class TeamTests(unittest.TestCase):
             for _ in range(4):
                 st = turn(app, [(1, 1)] * 3)
                 seen.append(st["team_cur"]["name"])
-            self.assertEqual(seen, ["Eloy", "Kim", "Sanne", "Jan", "Eloy"])
-            self.assertEqual([t["cur"] for t in st["teams"]], [0, 1])
+            # elk teamlid een eigen beurt, teamgenoten direct na elkaar
+            self.assertEqual(seen, ["Eloy", "Sanne", "Kim", "Jan", "Eloy"])
+            self.assertEqual([t["cur"] for t in st["teams"]], [0, 0])
             st = app.command({"type": "undo"})            # terug in de beurt van Jan
             self.assertEqual(st["team_cur"]["name"], "Jan")
             # opgeslagen en weer geladen: zelfde rotatie
@@ -55,18 +56,13 @@ class TeamTests(unittest.TestCase):
             self.assertTrue(app._current_is_bot())
             self.assertIsNotNone(app._bot_timer)           # de bot gaat gooien
             app._bot_timer.cancel()
-            # Eloy wint het potje: in de geschiedenis staan de teams
-            with app.lock:
-                app.game.throw({"number": 20, "multiplier": 1})
-                app.game.next_player()
-                app._changed()
+            st = turn(app, [(1, 1)] * 3)                   # na Bot 3 meteen Bot 5 (zelfde team)
             app._bot_timer and app._bot_timer.cancel()
-            st = app.state()
+            self.assertEqual(st["team_cur"], {"name": "Bot 5", "bot": 5})
+            st = turn(app, [(1, 1)] * 3)
+            app._bot_timer and app._bot_timer.cancel()
             self.assertEqual(st["team_cur"]["name"], "Eloy")
-            for n, m in ((20, 3), (1, 1)):
-                app.command({"type": "dart", "number": n, "multiplier": m})
-            st = app.command({"type": "dart", "number": 0, "multiplier": 0})   # 101-60-20... nog niet uit
-            app.command({"type": "next"})
+            # Eloy wint het potje: in de geschiedenis staan de teams
             g = None
             with app.lock:
                 app.game.events = app.game.events[:1]
@@ -81,6 +77,72 @@ class TeamTests(unittest.TestCase):
             app._bot_timer and app._bot_timer.cancel()
             app.command({"type": "player_rename", "name": "Eloy", "new_name": "Eloy V"})
             self.assertEqual(app.history.games[-1]["teams"][0]["members"], ["Eloy V"])
+
+    def test_two_humans_then_bot(self):
+        """2 echte spelers tegen 1 bot: Eloy, Sanne, bot, Eloy, ... (in elk spel)."""
+        for mode, settings in (("x01", {"start": 501}), ("countup", {"rounds": 8}), ("free", {}),
+                               ("cricket", {}), ("atc", {}), ("shanghai", {})):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
+                app = app_in(Path(d))
+                st = app.command({"type": "new_game", "mode": mode, "settings": settings, "teams": [
+                    {"name": "Mensen", "members": [{"name": "Eloy"}, {"name": "Sanne"}]},
+                    {"name": "Bot", "members": [{"name": "Bot 2", "bot": 2}]}]})
+                if st["phase"] not in ("play",):
+                    continue                                  # bull-off e.d.: niet relevant hier
+                seen = [st["team_cur"]["name"]]
+                rounds = [st.get("turn_no") or st.get("round")]
+                for _ in range(4):
+                    st = turn(app, [(0, 0)] * 3)
+                    app._bot_timer and app._bot_timer.cancel()
+                    seen.append(st["team_cur"]["name"])
+                self.assertEqual(seen, ["Eloy", "Sanne", "Bot 2", "Eloy", "Sanne"])
+                self.assertEqual(st["teams"][0]["cur"], 1)
+                st = app.command({"type": "undo"})
+                app._bot_timer and app._bot_timer.cancel()
+                self.assertEqual(st["team_cur"]["name"], "Eloy")
+                self.assertEqual(app_in(Path(d)).state()["team_cur"]["name"], "Eloy")   # na herstart hetzelfde
+
+    def test_afgooien_team_targets(self):
+        from afgooien.engine import Game
+        g = Game()
+        g.new_game(["Mensen", "Bot"], {"miss_penalty": False, "bull_bonus": False, "ton_bonus": False},
+                   [0, 0], [2, 1], [10, 5])
+        for num, b in ((20, 0.05), (14, 0.2)):
+            g.throw({"number": num, "multiplier": 1})
+            g.throw({"number": 20, "multiplier": 1, "x": b, "y": 0.0})
+            g.takeout()
+        self.assertEqual(g.phase, "play")
+        st = g.state()
+        self.assertEqual([p["target"] for p in st["players"]], [10, 5])
+        order = [g.current]
+        for _ in range(4):
+            g.next_player()
+            order.append(g.current)
+        self.assertEqual(order, [0, 0, 1, 0, 0])          # het team met 2 spelers gooit twee beurten
+        self.assertEqual(g.turn_no, 2)
+        g.players[0].points, g.players[1].points = 5, 5
+        st = g.state()
+        self.assertEqual([p["killer"] for p in st["players"]], [False, True])   # Mensen moeten tot 10
+        g.throw({"number": 20, "multiplier": 3})          # eigen nummer: 5 -> 8
+        self.assertEqual(g.players[0].points, 8)
+        with self.assertRaises(GameError):
+            Game().new_game(["A", "B"], None, None, None, [21, 5])
+        with self.assertRaises(GameError):
+            Game().new_game(["A", "B"], None, None, [5, 1])
+
+    def test_team_target_from_lobby(self):
+        with tempfile.TemporaryDirectory() as d:
+            app = app_in(Path(d))
+            st = app.command({"type": "new_game", "mode": "afgooien", "settings": {"target": 5}, "teams": [
+                {"name": "Mensen", "target": 10, "members": [{"name": "Eloy"}, {"name": "Sanne"}]},
+                {"name": "Bots", "target": 0, "members": [{"name": "Bot 4", "bot": 4}]}]})
+            self.assertEqual(app.game.targets, [10, 0])
+            self.assertEqual(app.game.turns, [2, 1])
+            self.assertEqual([t["target"] for t in st["teams"]], [10, 0])
+            app._bot_timer and app._bot_timer.cancel()
+            with self.assertRaises(GameError):
+                app.command({"type": "new_game", "mode": "afgooien", "teams": [
+                    {"name": "A", "target": 25, "members": [{"name": "Eloy"}]}, {"name": "B", "members": [{"name": "Kim"}]}]})
 
     def test_validation(self):
         with tempfile.TemporaryDirectory() as d:

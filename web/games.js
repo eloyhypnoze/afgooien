@@ -121,10 +121,12 @@
     cleanSettings() { return { ...this.defaultSettings() }; }
     resetMode() {}
 
-    newGame(names, settings, bots) {
+    newGame(names, settings, bots, turns) {
       const [clean, levels] = cleanNames(names, bots, this.MIN_PLAYERS);
       const data = { names: clean, settings: this.cleanSettings(settings) };
       if (levels.some((l) => l)) data.bots = levels;
+      const tt = E.cleanTurns(turns, clean.length);
+      if (tt) data.turns = tt;
       this.events = [["start", data]];
       this._rebuild(true);
       this.version += 1;
@@ -210,9 +212,23 @@
     _newPlayer(name, i, bot) {
       return { name, index: i, color: i, bot, place: null, darts: 0, points: 0, n180: 0, n140: 0, n100: 0, hi_turn: 0 };
     }
+    // Teams: heeft deelnemer i deze ronde nog een beurt (volgend teamlid)? Zo ja, blijft hij aan de beurt.
+    _extraTurn(i) {
+      this.turn_serial = (this.turn_serial || 0) + 1;
+      const t = this.turns;
+      if (t && i !== null && i !== undefined && i < t.length && (this.turn_rep || 0) + 1 < t[i]) {
+        this.turn_rep += 1;
+        return true;
+      }
+      this.turn_rep = 0;
+      return false;
+    }
     _apply([kind, data]) {
       if (kind === "start") {
         this.settings = this.cleanSettings(data.settings);
+        this.turns = data.turns || null;
+        this.turn_rep = 0;
+        this.turn_serial = 0;
         const bots = data.bots || [];
         this.players = data.names.map((n, i) => this._newPlayer(n, i, i < bots.length ? pyInt(bots[i], "x") : 0));
         this.start();
@@ -321,6 +337,7 @@
       for (const p of this.players) { p.score = this.settings.start; p.opened = this.settings.in_mode === "straight"; p.darts_leg = 0; }
       this.turn_pos = this._legOrderStart();
       this.turn_no = 1;
+      this.turn_rep = 0;
       this.leg_done = null;
       this._beginTurn(true);
     }
@@ -462,6 +479,7 @@
         p.darts_leg += missing;
         this._turnPointsPartial(p);
       }
+      if (this._extraTurn(this.order[this.turn_pos])) { this._beginTurn(); return; }
       const n = this.order.length;
       this.turn_pos = (this.turn_pos + 1) % n;
       if (this.turn_pos === this._legOrderStart()) this.turn_no += 1;
@@ -752,6 +770,7 @@
         p.rounds = p.rounds.concat([this.turn_score]);
         p.best_round = Math.max(p.best_round, this.turn_score);
         this._turnStats(p, this.turn_score);
+        if (this._extraTurn(this.order[this.turn_pos])) { this._beginTurn(); return true; }
         this.turn_pos += 1;
         if (this.turn_pos >= this.order.length) {
           this.turn_pos = 0;

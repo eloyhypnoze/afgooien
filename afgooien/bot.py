@@ -119,7 +119,7 @@ def choose_allocation(st: dict, level: int, rng: random.Random) -> list:
 
 
 def choose_target(st: dict, me: dict, level: int, rng: random.Random) -> int:
-    if me["points"] < st["settings"]["target"]:
+    if me["points"] < (me.get("target") or st["settings"]["target"]):
         return me["number"]
     opp = [q for q in st["players"] if q["index"] != me["index"] and not q["out"]]
     if level <= 2 and rng.random() < 0.5:

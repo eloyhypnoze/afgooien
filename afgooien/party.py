@@ -228,6 +228,9 @@ class TurnGame(BaseGame):
     def _advance(self) -> None:
         n = len(self.order)
         pos = self.turn_pos
+        if self._active(self.order[pos]) and self._extra_turn(self.order[pos]):
+            self._begin_turn()                   # team: het volgende lid gooit meteen
+            return
         while True:
             pos += 1
             if pos >= n:

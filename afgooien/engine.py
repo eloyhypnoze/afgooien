@@ -258,6 +258,19 @@ class Settings:
         return s
 
 
+def clean_turns(turns, n: int) -> list | None:
+    """Beurten per ronde per deelnemer (teams: elk lid een eigen beurt). None = gewoon 1."""
+    if not turns:
+        return None
+    try:
+        t = [int(x) for x in turns]
+    except (TypeError, ValueError):
+        raise GameError("err_settings")
+    if len(t) != n or not all(1 <= x <= 4 for x in t):
+        raise GameError("err_settings")
+    return t if any(x > 1 for x in t) else None
+
+
 @dataclass
 class Player:
     name: str
@@ -326,13 +339,18 @@ class Game:
         self.pending_seq = 0
         self._dart_killer = False
         self.winner: int | None = None
+        self.turns: list | None = None     # teams: beurten per ronde per deelnemer
+        self.targets: list | None = None   # eigen puntendoel per deelnemer (0 = gewoon)
+        self.turn_rep = 0
+        self.turn_serial = 0
         # bij welke gebeurtenis hoort elke pijl (voor corrigeren)
         self._cur_event = 0
         self.sel_dart_events: list[int] = []
         self.turn_dart_events: list[int] = []
 
     # ------------------------------------------------------------- public API
-    def new_game(self, names: list, settings: dict | None = None, bots: list | None = None) -> None:
+    def new_game(self, names: list, settings: dict | None = None, bots: list | None = None,
+                 turns: list | None = None, targets: list | None = None) -> None:
         bots = list(bots or [])
         clean, levels = [], []
         for i, n in enumerate(names):
@@ -355,6 +373,18 @@ class Game:
         data = {"names": clean, "settings": asdict(s)}
         if any(levels):
             data["bots"] = levels
+        t = clean_turns(turns, len(clean))
+        if t:
+            data["turns"] = t
+        if targets:
+            try:
+                tg = [int(x or 0) for x in targets]
+            except (TypeError, ValueError):
+                raise GameError("err_target")
+            if len(tg) != len(clean) or not all(x == 0 or 1 <= x <= MAX_TARGET for x in tg):
+                raise GameError("err_target")
+            if any(tg):
+                data["targets"] = tg
         self.events = [("start", data)]
         self._rebuild(live=True)
         self.version += 1
@@ -484,6 +514,8 @@ class Game:
             bots = data.get("bots") or []
             self.players = [Player(n, i, bot=int(bots[i]) if i < len(bots) else 0)
                             for i, n in enumerate(data["names"])]
+            self.turns = data.get("turns")
+            self.targets = data.get("targets")
             self.phase = "select"
             self.sel_queue = list(range(len(self.players)))
             self.sel_step = "number"
@@ -580,9 +612,11 @@ class Game:
         self.turn_bonus = False
         self.turn_no = 1
         self.players[self.order[0]].turns += 1
+        self.turn_rep = 0
+        self.turn_serial += 1
         starter = self.players[self.order[0]].name
         self._say("start", "l_order", order=[self.players[i].name for i in self.order])
-        self._say("turn", "l_starts", speak="s_gameon", name=starter, target=self.settings.target)
+        self._say("turn", "l_starts", speak="s_gameon", name=starter, target=self._t(self.players[self.order[0]]))
 
     @staticmethod
     def _dist(dart: Dart) -> dict:
@@ -636,7 +670,7 @@ class Game:
             p.max_turn = max(p.max_turn, self.turn_score)
             if self.turn_score == 180 and dart.score > 0:
                 p.n180 += 1
-            self._dart_killer = p.points >= self.settings.target   # alleen wie vóór deze pijl al op 5 stond mag afgooien
+            self._dart_killer = p.points >= self._t(p)   # alleen wie vóór deze pijl al op 5 stond mag afgooien
             self._score(p, dart)
             if not self.turn_bonus and self.turn_score >= 100:
                 self.turn_bonus = True
@@ -665,8 +699,16 @@ class Game:
             self.queued = []
 
     # --- punten erbij / eraf
+    def _t(self, p: Player) -> int:
+        """Puntendoel van deze speler (teams kunnen een eigen doel hebben)."""
+        if self.targets:
+            tg = self.targets[self.players.index(p)]
+            if tg:
+                return tg
+        return self.settings.target
+
     def _gain(self, p: Player, amount: int, reason: dict) -> None:
-        t = self.settings.target
+        t = self._t(p)
         gain = min(amount, t - p.points)
         p.points += gain
         p.gained += gain
@@ -699,7 +741,7 @@ class Game:
     def _bonus(self, p: Player, amount: int, reason: dict) -> None:
         """Bull, bullseye of 100+: naar jezelf (tot 5, de rest vervalt), of verdelen als je al vóór
         deze pijl op 5 stond. Kom je met deze pijl op 5, dan begin je pas bij je volgende pijl met afgooien."""
-        if p.points < self.settings.target:
+        if p.points < self._t(p):
             self._gain(p, amount, reason)
             return
         if not self._dart_killer:
@@ -738,7 +780,7 @@ class Game:
             self.pending = []
 
     def _score(self, p: Player, dart: Dart) -> None:
-        t = self.settings.target
+        t = self._t(p)
         if dart.is_miss:
             if not dart.off_board:
                 self._say("muted", "l_miss_onboard", name=p.name)
@@ -809,12 +851,18 @@ class Game:
     def _advance(self) -> None:
         n = len(self.order)
         pos = self.turn_pos
-        for _ in range(n):
-            pos = (pos + 1) % n
-            if pos == 0:
-                self.turn_no += 1
-            if not self.players[self.order[pos]].out:
-                break
+        self.turn_serial += 1
+        cur = self.order[pos]
+        if self.turns and not self.players[cur].out and self.turn_rep + 1 < self.turns[cur]:
+            self.turn_rep += 1                   # team: het volgende lid gooit meteen
+        else:
+            self.turn_rep = 0
+            for _ in range(n):
+                pos = (pos + 1) % n
+                if pos == 0:
+                    self.turn_no += 1
+                if not self.players[self.order[pos]].out:
+                    break
         self.turn_pos = pos
         self.turn_darts = []
         self.turn_dart_events = []
@@ -822,7 +870,7 @@ class Game:
         self.turn_bonus = False
         p = self.players[self.order[pos]]
         p.turns += 1
-        t = self.settings.target
+        t = self._t(p)
         if p.points >= t:
             self._say("turn", "l_turn_killer", speak="s_turn_killer", name=p.name, targets=self._targets(p))
         else:
@@ -854,8 +902,10 @@ class Game:
         for i, p in enumerate(self.players):
             d = asdict(p)
             d["bull"] = [None if math.isinf(b) else b for b in p.bull]
-            d["killer"] = p.points >= t and not p.out
+            d["killer"] = p.points >= self._t(p) and not p.out
             d["index"] = i
+            if self.targets:
+                d["target"] = self._t(p)
             players.append(d)
         def dd(d: Dart) -> dict:
             out = d.to_dict()
@@ -872,10 +922,10 @@ class Game:
                 instruction = tr(lang, "i_choose", {"name": p.name, "pts": self.pending[0]["points"]})
             elif len(self.turn_darts) >= self.settings.darts_per_turn:
                 instruction = tr(lang, "i_takeout", {"name": p.name})
-            elif p.points >= t:
+            elif p.points >= self._t(p):
                 instruction = tr(lang, "i_killer", {"name": p.name})
             else:
-                instruction = tr(lang, "i_build", {"name": p.name, "number": p.number, "points": p.points, "target": t})
+                instruction = tr(lang, "i_build", {"name": p.name, "number": p.number, "points": p.points, "target": self._t(p)})
         elif self.phase == "finished" and self.winner is not None:
             instruction = tr(lang, "i_win", {"name": self.players[self.winner].name})
         pending = None

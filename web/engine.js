@@ -136,6 +136,14 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+  const MAX_TARGET = 20;
+  // Beurten per ronde per deelnemer (teams: elk lid een eigen beurt). null = gewoon 1.
+  function cleanTurns(turns, n) {
+    if (!turns || !turns.length) return null;
+    const t = turns.map((x) => toInt(x, "err_settings"));
+    if (t.length !== n || !t.every((x) => x >= 1 && x <= 4)) throw new GameError("err_settings");
+    return t.some((x) => x > 1) ? t : null;
+  }
   function settingsFromDict(d) {
     d = d || {};
     const s = { target: 5, darts_per_turn: 3, elimination: "any", miss_penalty: true, bull_bonus: true, ton_bonus: true,
@@ -196,13 +204,17 @@
       this.pending_seq = 0;
       this._dart_killer = false;
       this.winner = null;
+      this.turns = null;      // teams: beurten per ronde per deelnemer
+      this.targets = null;    // eigen puntendoel per deelnemer (0 = gewoon)
+      this.turn_rep = 0;
+      this.turn_serial = 0;
       this._cur_event = 0;
       this.sel_dart_events = [];
       this.turn_dart_events = [];
     }
 
     // ---------------------------------------------------------- public API
-    newGame(names, settings, bots) {
+    newGame(names, settings, bots, turns, targets) {
       bots = bots || [];
       const clean = [], levels = [];
       (names || []).forEach((raw, i) => {
@@ -217,6 +229,13 @@
       const s = settingsFromDict(settings);
       const data = { names: clean, settings: { ...s } };
       if (levels.some((l) => l)) data.bots = levels;
+      const tt = cleanTurns(turns, clean.length);
+      if (tt) data.turns = tt;
+      if (targets && targets.length) {
+        const tg = targets.map((x) => toInt(x || 0, "err_target"));
+        if (tg.length !== clean.length || !tg.every((x) => x === 0 || (x >= 1 && x <= MAX_TARGET))) throw new GameError("err_target");
+        if (tg.some((x) => x)) data.targets = tg;
+      }
       this.events = [["start", data]];
       this._rebuild(true);
       this.version += 1;
@@ -307,6 +326,8 @@
         this.settings = settingsFromDict(data.settings);
         const bots = data.bots || [];
         this.players = data.names.map((n, i) => newPlayer(n, i, i < bots.length ? toInt(bots[i], "x") : 0));
+        this.turns = data.turns || null;
+        this.targets = data.targets || null;
         this.phase = "select";
         this.sel_queue = this.players.map((_, i) => i);
         this.sel_step = "number";
@@ -401,9 +422,11 @@
       this.turn_bonus = false;
       this.turn_no = 1;
       this.players[this.order[0]].turns += 1;
+      this.turn_rep = 0;
+      this.turn_serial += 1;
       const starter = this.players[this.order[0]].name;
       this._say("start", "l_order", null, { order: this.order.map((i) => this.players[i].name) });
-      this._say("turn", "l_starts", "s_gameon", { name: starter, target: this.settings.target });
+      this._say("turn", "l_starts", "s_gameon", { name: starter, target: this._t(this.players[this.order[0]]) });
     }
 
     static _dist(dart) {
@@ -451,7 +474,7 @@
         else if (dart.multiplier === 2) p.doubles += 1;
         p.max_turn = Math.max(p.max_turn, this.turn_score);
         if (this.turn_score === 180 && dart.score > 0) p.n180 += 1;
-        this._dart_killer = p.points >= this.settings.target;   // alleen wie vóór deze pijl al op 5 stond mag afgooien
+        this._dart_killer = p.points >= this._t(p);   // alleen wie vóór deze pijl al op 5 stond mag afgooien
         this._score(p, dart);
         if (!this.turn_bonus && this.turn_score >= 100) {
           this.turn_bonus = true;
@@ -482,7 +505,7 @@
     }
 
     _gain(p, amount, reason) {
-      const t = this.settings.target;
+      const t = this._t(p);
       const gain = Math.min(amount, t - p.points);
       p.points += gain;
       p.gained += gain;
@@ -511,7 +534,7 @@
     }
 
     _bonus(p, amount, reason) {
-      if (p.points < this.settings.target) { this._gain(p, amount, reason); return; }
+      if (p.points < this._t(p)) { this._gain(p, amount, reason); return; }
       if (!this._dart_killer) { this._say("muted", "l_bonus_new_killer", null, { name: p.name, reason }); return; }
       const targets = this._bonusTargets();
       if (!targets.length) { this._say("muted", "l_bonus_lost", null, { name: p.name, reason }); return; }
@@ -543,7 +566,7 @@
     }
 
     _score(p, dart) {
-      const t = this.settings.target;
+      const t = this._t(p);
       if (dart.isMiss) {
         if (!dart.offBoard) { this._say("muted", "l_miss_onboard", null, { name: p.name }); return; }
         p.outside += 1;
@@ -608,13 +631,29 @@
       }
     }
 
+    // Puntendoel van deze speler (teams kunnen een eigen doel hebben).
+    _t(p) {
+      if (this.targets) {
+        const tg = this.targets[this.players.indexOf(p)];
+        if (tg) return tg;
+      }
+      return this.settings.target;
+    }
+
     _advance() {
       const n = this.order.length;
       let pos = this.turn_pos;
-      for (let k = 0; k < n; k++) {
-        pos = (pos + 1) % n;
-        if (pos === 0) this.turn_no += 1;
-        if (!this.players[this.order[pos]].out) break;
+      this.turn_serial += 1;
+      const cur = this.order[pos];
+      if (this.turns && !this.players[cur].out && this.turn_rep + 1 < this.turns[cur]) {
+        this.turn_rep += 1;                     // team: het volgende lid gooit meteen
+      } else {
+        this.turn_rep = 0;
+        for (let k = 0; k < n; k++) {
+          pos = (pos + 1) % n;
+          if (pos === 0) this.turn_no += 1;
+          if (!this.players[this.order[pos]].out) break;
+        }
       }
       this.turn_pos = pos;
       this.turn_darts = [];
@@ -623,7 +662,7 @@
       this.turn_bonus = false;
       const p = this.players[this.order[pos]];
       p.turns += 1;
-      const t = this.settings.target;
+      const t = this._t(p);
       if (p.points >= t) this._say("turn", "l_turn_killer", "s_turn_killer", { name: p.name, targets: this._targets(p) });
       else this._say("turn", "l_turn_pts", "s_name", { name: p.name, points: p.points, target: t });
     }
@@ -656,7 +695,8 @@
       const players = this.players.map((p, i) => ({
         ...p, bull: p.bull.map((b) => (b === Infinity ? null : b)),
         bull_dart: p.bull_dart ? { ...p.bull_dart } : null,
-        killer: p.points >= t && !p.out, index: i,
+        killer: p.points >= this._t(p) && !p.out, index: i,
+        ...(this.targets ? { target: this._t(p) } : {}),
       }));
       const darts = (this.phase === "select" ? this.sel_darts : this.turn_darts).map((d) => {
         const o = d.toDict(); o.label = labelText(lang, d.label); return o;
@@ -669,8 +709,8 @@
         const p = this.players[cur];
         if (this.pending.length) instruction = tr(lang, "i_choose", { name: p.name, pts: this.pending[0].points });
         else if (this.turn_darts.length >= this.settings.darts_per_turn) instruction = tr(lang, "i_takeout", { name: p.name });
-        else if (p.points >= t) instruction = tr(lang, "i_killer", { name: p.name });
-        else instruction = tr(lang, "i_build", { name: p.name, number: p.number, points: p.points, target: t });
+        else if (p.points >= this._t(p)) instruction = tr(lang, "i_killer", { name: p.name });
+        else instruction = tr(lang, "i_build", { name: p.name, number: p.number, points: p.points, target: this._t(p) });
       } else if (this.phase === "finished" && this.winner !== null) {
         instruction = tr(lang, "i_win", { name: this.players[this.winner].name });
       }
@@ -706,7 +746,7 @@
     }
   }
 
-  const api = { Game, Dart, GameError, settingsFromDict, tr, labelText, targetText, fmt0, MESSAGES };
+  const api = { Game, Dart, GameError, settingsFromDict, cleanTurns, tr, labelText, targetText, fmt0, MESSAGES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AfgooienEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);

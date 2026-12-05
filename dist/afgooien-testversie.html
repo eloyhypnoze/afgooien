@@ -882,6 +882,15 @@ button.pill:hover { border-color: var(--accent); }
   background: color-mix(in srgb, var(--tc, #4f9cff) 22%, transparent); border: 1.5px solid var(--tc, #4f9cff); color: #fff; font-weight: 800; font-size: .82rem; }
 .names.teamson .dot { display: none; }
 .teamhint { margin: .2rem 0 0; font-weight: 700; }
+.teamtargets { margin: .35rem 0 0; }
+.teamtargets > p { margin: 0 0 .35rem; }
+.ttlist { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.ttlist > .sub { flex-basis: 100%; }
+.ttrow { display: flex; align-items: center; gap: .45rem; padding: .2rem .25rem .2rem .6rem; border-radius: 10px;
+  background: var(--panel2); border-left: 4px solid var(--tc); }
+.ttrow .ttname { font-weight: 700; }
+.ttrow .stepper button { width: 2rem; height: 2rem; }
+.ttrow .stepper .val { min-width: 1.8rem; text-align: center; font-weight: 800; }
 #randrow.dim { opacity: .45; pointer-events: none; }
 .tmembers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 .tmembers span { font-size: .78rem; padding: .12rem .5rem; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); }
@@ -1244,6 +1253,7 @@ button.pill:hover { border-color: var(--accent); }
         </div>
         <label class="switch" id="teamrow"><input id="teammode" type="checkbox"><span class="sl"></span><span data-i18n="lobby_teams"></span></label>
         <p class="sub small hidden teamhint" id="teamhint"></p>
+        <div class="teamtargets hidden" id="teamtargets"></div>
         <p class="sub small" id="lobbyorder" data-i18n="lobby_order"></p>
         <label class="switch" id="randrow"><input id="randorder" type="checkbox" checked><span class="sl"></span><span data-i18n="lobby_random"></span></label>
       </div>
@@ -2266,6 +2276,14 @@ window.AFGOOIEN_MESSAGES = {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+  const MAX_TARGET = 20;
+  // Beurten per ronde per deelnemer (teams: elk lid een eigen beurt). null = gewoon 1.
+  function cleanTurns(turns, n) {
+    if (!turns || !turns.length) return null;
+    const t = turns.map((x) => toInt(x, "err_settings"));
+    if (t.length !== n || !t.every((x) => x >= 1 && x <= 4)) throw new GameError("err_settings");
+    return t.some((x) => x > 1) ? t : null;
+  }
   function settingsFromDict(d) {
     d = d || {};
     const s = { target: 5, darts_per_turn: 3, elimination: "any", miss_penalty: true, bull_bonus: true, ton_bonus: true,
@@ -2326,13 +2344,17 @@ window.AFGOOIEN_MESSAGES = {
       this.pending_seq = 0;
       this._dart_killer = false;
       this.winner = null;
+      this.turns = null;      // teams: beurten per ronde per deelnemer
+      this.targets = null;    // eigen puntendoel per deelnemer (0 = gewoon)
+      this.turn_rep = 0;
+      this.turn_serial = 0;
       this._cur_event = 0;
       this.sel_dart_events = [];
       this.turn_dart_events = [];
     }
 
     // ---------------------------------------------------------- public API
-    newGame(names, settings, bots) {
+    newGame(names, settings, bots, turns, targets) {
       bots = bots || [];
       const clean = [], levels = [];
       (names || []).forEach((raw, i) => {
@@ -2347,6 +2369,13 @@ window.AFGOOIEN_MESSAGES = {
       const s = settingsFromDict(settings);
       const data = { names: clean, settings: { ...s } };
       if (levels.some((l) => l)) data.bots = levels;
+      const tt = cleanTurns(turns, clean.length);
+      if (tt) data.turns = tt;
+      if (targets && targets.length) {
+        const tg = targets.map((x) => toInt(x || 0, "err_target"));
+        if (tg.length !== clean.length || !tg.every((x) => x === 0 || (x >= 1 && x <= MAX_TARGET))) throw new GameError("err_target");
+        if (tg.some((x) => x)) data.targets = tg;
+      }
       this.events = [["start", data]];
       this._rebuild(true);
       this.version += 1;
@@ -2437,6 +2466,8 @@ window.AFGOOIEN_MESSAGES = {
         this.settings = settingsFromDict(data.settings);
         const bots = data.bots || [];
         this.players = data.names.map((n, i) => newPlayer(n, i, i < bots.length ? toInt(bots[i], "x") : 0));
+        this.turns = data.turns || null;
+        this.targets = data.targets || null;
         this.phase = "select";
         this.sel_queue = this.players.map((_, i) => i);
         this.sel_step = "number";
@@ -2531,9 +2562,11 @@ window.AFGOOIEN_MESSAGES = {
       this.turn_bonus = false;
       this.turn_no = 1;
       this.players[this.order[0]].turns += 1;
+      this.turn_rep = 0;
+      this.turn_serial += 1;
       const starter = this.players[this.order[0]].name;
       this._say("start", "l_order", null, { order: this.order.map((i) => this.players[i].name) });
-      this._say("turn", "l_starts", "s_gameon", { name: starter, target: this.settings.target });
+      this._say("turn", "l_starts", "s_gameon", { name: starter, target: this._t(this.players[this.order[0]]) });
     }
 
     static _dist(dart) {
@@ -2581,7 +2614,7 @@ window.AFGOOIEN_MESSAGES = {
         else if (dart.multiplier === 2) p.doubles += 1;
         p.max_turn = Math.max(p.max_turn, this.turn_score);
         if (this.turn_score === 180 && dart.score > 0) p.n180 += 1;
-        this._dart_killer = p.points >= this.settings.target;   // alleen wie vóór deze pijl al op 5 stond mag afgooien
+        this._dart_killer = p.points >= this._t(p);   // alleen wie vóór deze pijl al op 5 stond mag afgooien
         this._score(p, dart);
         if (!this.turn_bonus && this.turn_score >= 100) {
           this.turn_bonus = true;
@@ -2612,7 +2645,7 @@ window.AFGOOIEN_MESSAGES = {
     }
 
     _gain(p, amount, reason) {
-      const t = this.settings.target;
+      const t = this._t(p);
       const gain = Math.min(amount, t - p.points);
       p.points += gain;
       p.gained += gain;
@@ -2641,7 +2674,7 @@ window.AFGOOIEN_MESSAGES = {
     }
 
     _bonus(p, amount, reason) {
-      if (p.points < this.settings.target) { this._gain(p, amount, reason); return; }
+      if (p.points < this._t(p)) { this._gain(p, amount, reason); return; }
       if (!this._dart_killer) { this._say("muted", "l_bonus_new_killer", null, { name: p.name, reason }); return; }
       const targets = this._bonusTargets();
       if (!targets.length) { this._say("muted", "l_bonus_lost", null, { name: p.name, reason }); return; }
@@ -2673,7 +2706,7 @@ window.AFGOOIEN_MESSAGES = {
     }
 
     _score(p, dart) {
-      const t = this.settings.target;
+      const t = this._t(p);
       if (dart.isMiss) {
         if (!dart.offBoard) { this._say("muted", "l_miss_onboard", null, { name: p.name }); return; }
         p.outside += 1;
@@ -2738,13 +2771,29 @@ window.AFGOOIEN_MESSAGES = {
       }
     }
 
+    // Puntendoel van deze speler (teams kunnen een eigen doel hebben).
+    _t(p) {
+      if (this.targets) {
+        const tg = this.targets[this.players.indexOf(p)];
+        if (tg) return tg;
+      }
+      return this.settings.target;
+    }
+
     _advance() {
       const n = this.order.length;
       let pos = this.turn_pos;
-      for (let k = 0; k < n; k++) {
-        pos = (pos + 1) % n;
-        if (pos === 0) this.turn_no += 1;
-        if (!this.players[this.order[pos]].out) break;
+      this.turn_serial += 1;
+      const cur = this.order[pos];
+      if (this.turns && !this.players[cur].out && this.turn_rep + 1 < this.turns[cur]) {
+        this.turn_rep += 1;                     // team: het volgende lid gooit meteen
+      } else {
+        this.turn_rep = 0;
+        for (let k = 0; k < n; k++) {
+          pos = (pos + 1) % n;
+          if (pos === 0) this.turn_no += 1;
+          if (!this.players[this.order[pos]].out) break;
+        }
       }
       this.turn_pos = pos;
       this.turn_darts = [];
@@ -2753,7 +2802,7 @@ window.AFGOOIEN_MESSAGES = {
       this.turn_bonus = false;
       const p = this.players[this.order[pos]];
       p.turns += 1;
-      const t = this.settings.target;
+      const t = this._t(p);
       if (p.points >= t) this._say("turn", "l_turn_killer", "s_turn_killer", { name: p.name, targets: this._targets(p) });
       else this._say("turn", "l_turn_pts", "s_name", { name: p.name, points: p.points, target: t });
     }
@@ -2786,7 +2835,8 @@ window.AFGOOIEN_MESSAGES = {
       const players = this.players.map((p, i) => ({
         ...p, bull: p.bull.map((b) => (b === Infinity ? null : b)),
         bull_dart: p.bull_dart ? { ...p.bull_dart } : null,
-        killer: p.points >= t && !p.out, index: i,
+        killer: p.points >= this._t(p) && !p.out, index: i,
+        ...(this.targets ? { target: this._t(p) } : {}),
       }));
       const darts = (this.phase === "select" ? this.sel_darts : this.turn_darts).map((d) => {
         const o = d.toDict(); o.label = labelText(lang, d.label); return o;
@@ -2799,8 +2849,8 @@ window.AFGOOIEN_MESSAGES = {
         const p = this.players[cur];
         if (this.pending.length) instruction = tr(lang, "i_choose", { name: p.name, pts: this.pending[0].points });
         else if (this.turn_darts.length >= this.settings.darts_per_turn) instruction = tr(lang, "i_takeout", { name: p.name });
-        else if (p.points >= t) instruction = tr(lang, "i_killer", { name: p.name });
-        else instruction = tr(lang, "i_build", { name: p.name, number: p.number, points: p.points, target: t });
+        else if (p.points >= this._t(p)) instruction = tr(lang, "i_killer", { name: p.name });
+        else instruction = tr(lang, "i_build", { name: p.name, number: p.number, points: p.points, target: this._t(p) });
       } else if (this.phase === "finished" && this.winner !== null) {
         instruction = tr(lang, "i_win", { name: this.players[this.winner].name });
       }
@@ -2836,7 +2886,7 @@ window.AFGOOIEN_MESSAGES = {
     }
   }
 
-  const api = { Game, Dart, GameError, settingsFromDict, tr, labelText, targetText, fmt0, MESSAGES };
+  const api = { Game, Dart, GameError, settingsFromDict, cleanTurns, tr, labelText, targetText, fmt0, MESSAGES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AfgooienEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);
@@ -2964,10 +3014,12 @@ window.AFGOOIEN_MESSAGES = {
     cleanSettings() { return { ...this.defaultSettings() }; }
     resetMode() {}
 
-    newGame(names, settings, bots) {
+    newGame(names, settings, bots, turns) {
       const [clean, levels] = cleanNames(names, bots, this.MIN_PLAYERS);
       const data = { names: clean, settings: this.cleanSettings(settings) };
       if (levels.some((l) => l)) data.bots = levels;
+      const tt = E.cleanTurns(turns, clean.length);
+      if (tt) data.turns = tt;
       this.events = [["start", data]];
       this._rebuild(true);
       this.version += 1;
@@ -3053,9 +3105,23 @@ window.AFGOOIEN_MESSAGES = {
     _newPlayer(name, i, bot) {
       return { name, index: i, color: i, bot, place: null, darts: 0, points: 0, n180: 0, n140: 0, n100: 0, hi_turn: 0 };
     }
+    // Teams: heeft deelnemer i deze ronde nog een beurt (volgend teamlid)? Zo ja, blijft hij aan de beurt.
+    _extraTurn(i) {
+      this.turn_serial = (this.turn_serial || 0) + 1;
+      const t = this.turns;
+      if (t && i !== null && i !== undefined && i < t.length && (this.turn_rep || 0) + 1 < t[i]) {
+        this.turn_rep += 1;
+        return true;
+      }
+      this.turn_rep = 0;
+      return false;
+    }
     _apply([kind, data]) {
       if (kind === "start") {
         this.settings = this.cleanSettings(data.settings);
+        this.turns = data.turns || null;
+        this.turn_rep = 0;
+        this.turn_serial = 0;
         const bots = data.bots || [];
         this.players = data.names.map((n, i) => this._newPlayer(n, i, i < bots.length ? pyInt(bots[i], "x") : 0));
         this.start();
@@ -3164,6 +3230,7 @@ window.AFGOOIEN_MESSAGES = {
       for (const p of this.players) { p.score = this.settings.start; p.opened = this.settings.in_mode === "straight"; p.darts_leg = 0; }
       this.turn_pos = this._legOrderStart();
       this.turn_no = 1;
+      this.turn_rep = 0;
       this.leg_done = null;
       this._beginTurn(true);
     }
@@ -3305,6 +3372,7 @@ window.AFGOOIEN_MESSAGES = {
         p.darts_leg += missing;
         this._turnPointsPartial(p);
       }
+      if (this._extraTurn(this.order[this.turn_pos])) { this._beginTurn(); return; }
       const n = this.order.length;
       this.turn_pos = (this.turn_pos + 1) % n;
       if (this.turn_pos === this._legOrderStart()) this.turn_no += 1;
@@ -3595,6 +3663,7 @@ window.AFGOOIEN_MESSAGES = {
         p.rounds = p.rounds.concat([this.turn_score]);
         p.best_round = Math.max(p.best_round, this.turn_score);
         this._turnStats(p, this.turn_score);
+        if (this._extraTurn(this.order[this.turn_pos])) { this._beginTurn(); return true; }
         this.turn_pos += 1;
         if (this.turn_pos >= this.order.length) {
           this.turn_pos = 0;
@@ -3914,6 +3983,10 @@ window.AFGOOIEN_MESSAGES = {
     _advance() {
       const n = this.order.length;
       let pos = this.turn_pos;
+      if (this._active(this.order[pos]) && this._extraTurn(this.order[pos])) {
+        this._beginTurn();                       // team: het volgende lid gooit meteen
+        return;
+      }
       for (;;) {
         pos += 1;
         if (pos >= n) {
@@ -4527,7 +4600,7 @@ window.AFGOOIEN_MESSAGES = {
     return [...alloc.entries()];
   }
   function chooseTarget(st, me, level) {
-    if (me.points < st.settings.target) return me.number;
+    if (me.points < (me.target || st.settings.target)) return me.number;
     const opp = st.players.filter((q) => q.index !== me.index && !q.out);
     if (level <= 2 && R() < 0.5) return pick(opp).number;
     const low = Math.min(...opp.map((q) => q.points));
@@ -4729,7 +4802,7 @@ window.AFGOOIEN_LOCAL = (function () {
     const s = g.state(lang);
     if (extraNotice && !s.notice) s.notice = tr(lang, extraNotice);
     s.source = { enabled: false, mode: "test" };
-    s.app_version = "1.44";
+    s.app_version = "1.45";
     s.history_version = hver;
     s.key = g.version + "." + (n++);
     return s;
@@ -4858,6 +4931,8 @@ window.AFGOOIEN_UI = {
     mmu_full: "Zoeken & mijn afspeellijsten",
     lobby_teams: "Teams (bijv. 2 tegen 2)", tm_0: "Team Blauw", tm_1: "Team Oranje", tm_2: "Team Groen", tm_3: "Team Paars",
     tm_pick: "Klik om van team te wisselen", tm_need2: "Klik op het teamknopje bij een speler om de teams te maken (minstens 2).",
+    tm_order: "Elk teamlid gooit een eigen beurt, teamgenoten direct na elkaar (bijv. Eloy, Sanne, dan de bot).",
+    tm_target: "Punten halen per team:",
     tm_throws: "🎯 {name} gooit voor {team}", s_numbers: "Nummers", n_throw: "Gooien met je verkeerde arm", n_random: "Loten",
     s_target_lbl: "Punten om te halen",
     x_walkon: "Walk-on", chip_wo: "Walk-ons", xh_wo: " Walk-on: aan het begin komt elke speler op met zijn eigen nummer (in te stellen bij Spelers) en een paar van zijn beste stats.",
@@ -5158,6 +5233,8 @@ window.AFGOOIEN_UI = {
     mmu_full: "Search & my playlists",
     lobby_teams: "Teams (e.g. 2 vs 2)", tm_0: "Team Blue", tm_1: "Team Orange", tm_2: "Team Green", tm_3: "Team Purple",
     tm_pick: "Click to switch team", tm_need2: "Click the team button next to a player to make the teams (at least 2).",
+    tm_order: "Every team member throws their own turn, teammates right after each other (e.g. Eloy, Sanne, then the bot).",
+    tm_target: "Points to reach per team:",
     tm_throws: "🎯 {name} throws for {team}", s_numbers: "Numbers", n_throw: "Throw with your wrong arm", n_random: "Draw at random",
     s_target_lbl: "Points to reach",
     x_walkon: "Walk-on", chip_wo: "Walk-ons", xh_wo: " Walk-on: at the start every player walks on to their own song (set under Players) with a few of their best stats.",
@@ -5683,7 +5760,7 @@ function render(state) {
         return `${esc(q.name)} #${q.number} (${q.points} ${t("pt")})`;
       }).join(" · ");
     }
-    $("phaseinfo").innerHTML = esc(t("ph_play", { t: tgt })) +
+    $("phaseinfo").innerHTML = esc(t("ph_play", { t: (cp && cp.target) || tgt })) +
       (tg ? `<span class="tg">${t("ph_targets", { list: tg })}</span>` : "");
   } else $("phaseinfo").textContent = "";
 
@@ -5699,14 +5776,14 @@ function render(state) {
       else meta = t("pm_nonum");
     } else if (p.out) meta = t("pm_out", { by: esc(p.out_by), place: p.place });
     else if (p.killer) meta = t("pm_killer");
-    else meta = t("pm_pts", { p: p.points, t: tgt });
+    else meta = t("pm_pts", { p: p.points, t: p.target || tgt });
     if (p.bot) meta += ` <span class="botbadge">${t("bot_badge", { l: p.bot })}</span>`;
     const badge = p.out ? `<span class="badge o">${t("badge_out")}</span>` : p.killer ? `<span class="badge k">${t("badge_killer")}</span>` : "";
     const cls = ["player", i === S.current && S.phase !== "finished" ? "current" : "", p.killer ? "killer" : "", p.out ? "out" : "", cardFx(i)].join(" ");
     return `<div class="${cls}" data-i="${i}" style="--pc:${c}">
       <div class="name">${p.bot ? "🤖 " : ""}${esc(p.name)}${badge}</div>
       <div class="num" style="background:${p.number ? c : "var(--panel2)"};color:${p.number ? "#0b0d10" : "var(--muted)"}">${p.number || "?"}</div>
-      <div class="pips">${pipHtml(p, tgt)}</div>
+      <div class="pips">${pipHtml(p, p.target || tgt)}</div>
       <div class="meta">${meta}${teamLine(i)}</div></div>`;
   }).join("");
   }
@@ -8119,6 +8196,8 @@ function genClick(e) {
 const X01_SCORES = [101, 170, 201, 301, 401, 501, 601, 701, 801, 901, 1001];
 const X01_DEF = { start: 501, match: "legs", legs: 1, sets: 1, in_mode: "straight", out_mode: "double", bulloff: "off", shootout: "off", walkon: "off" };
 const X01_AVG = { 1: 25, 2: 35, 3: 45, 4: 55, 5: 65, 6: 80 };
+// puntendoel per teamplek (0..3); niet ingesteld = het gewone aantal punten
+let teamTargets = store.get("afgooien.teamTargets", {}) || {};
 let lobbyMode = store.get("afgooien.mode", "afgooien");
 if (!["afgooien", "x01", "countup", "free", "atc", "shanghai", "bobs27", "halveit", "cricket", "bulls", "doubles", "checkout", "killer", "golf", "gotcha"].includes(lobbyMode)) lobbyMode = "afgooien";
 const x01Set = Object.assign({}, X01_DEF, store.get("afgooien.x01", {}));
@@ -8148,6 +8227,7 @@ function x01Chips(st) {
 let afgNumbers = "throw";
 function renderLobbyMode() {
   $("afg_target_v").textContent = $("target").value;
+  paintTeams();
   document.querySelectorAll("#afgcard [data-afgseg] button").forEach((b) => b.classList.toggle("on", b.dataset.v === afgNumbers));
   updateOrderHint();
   $("afgcard").classList.toggle("hidden", lobbyMode !== "afgooien");
@@ -8219,7 +8299,26 @@ function paintTeams() {
   });
   const sizes = used.map((k) => lis.filter((li) => +li.dataset.team === k).length);
   $("teamhint").textContent = used.length < 2 ? t("tm_need2") : used.map((k, i) => `${t(TEAM_KEYS[i])} (${sizes[i]})`).join(" vs ");
+  // volgorde uitleggen + bij Afgooien per team instelbaar hoeveel punten ze moeten halen
+  const box = $("teamtargets");
+  const show = on && used.length >= 2;
+  box.classList.toggle("hidden", !show);
+  if (!show) return;
+  let h = `<p class="sub small">${esc(t("tm_order"))}</p>`;
+  if (lobbyMode === "afgooien") {
+    h += `<div class="ttlist"><span class="sub small">${esc(t("tm_target"))}</span>` + used.map((k, i) => `<div class="ttrow" style="--tc:${COLORS[i % COLORS.length]}">
+      <span class="ttname">${esc(t(TEAM_KEYS[i]))}</span>
+      <div class="stepper"><button type="button" data-tt="${k}" data-d="-1">−</button><span class="val">${teamTarget(k)}</span><button type="button" data-tt="${k}" data-d="1">+</button></div></div>`).join("") + "</div>";
+  }
+  box.innerHTML = h;
+  box.querySelectorAll("[data-tt]").forEach((b) => b.onclick = () => {
+    const k = +b.dataset.tt;
+    teamTargets[k] = Math.max(1, Math.min(20, teamTarget(k) + +b.dataset.d));
+    store.set("afgooien.teamTargets", teamTargets);
+    paintTeams();
+  });
 }
+function teamTarget(k) { return +teamTargets[k] || +$("target").value || 5; }
 function addName(value = "", bot = 0, team = null) {
   const ol = $("names");
   const li = document.createElement("li");
@@ -8330,7 +8429,8 @@ function startGame() {
   if (teamOn) {
     // teams in volgorde A, B, C, D (lege overslaan); naam volgt de kleur die het team in het spel krijgt
     const used = [0, 1, 2, 3].filter((k) => rows.some((r) => r.team === k));
-    const teams = used.map((k, i) => ({ name: t(TEAM_KEYS[i]), members: rows.filter((r) => r.team === k).map((r) => ({ name: r.name, bot: r.bot })) }));
+    const teams = used.map((k, i) => ({ name: t(TEAM_KEYS[i]), members: rows.filter((r) => r.team === k).map((r) => ({ name: r.name, bot: r.bot })),
+      ...(lobbyMode === "afgooien" ? { target: teamTarget(k) } : {}) }));
     send({ type: "new_game", mode: lobbyMode, teams, settings: st });
     return;
   }
@@ -8391,7 +8491,7 @@ function bind() {
   $("again").onclick = () => {
     const st = { ...S.settings };
     delete st.seed;                       // nieuwe willekeurige doubles / finishes / nummers
-    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members })), settings: st }); return; }
+    if (S.teams) { send({ type: "new_game", mode: S.mode || "afgooien", teams: S.teams.map((tm) => ({ name: tm.name, members: tm.members, target: tm.target || 0 })), settings: st }); return; }
     const ps = randomOrderUsed(S.mode || "afgooien", st) ? shuffled(S.players) : S.players;
     send({ type: "new_game", mode: S.mode || "afgooien", players: ps.map((p) => p.name), bots: ps.map((p) => p.bot || 0), settings: st });
   };
